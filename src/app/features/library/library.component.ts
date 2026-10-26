@@ -1,9 +1,10 @@
-import { Component, inject, signal, computed, ElementRef, viewChild, OnDestroy, output } from '@angular/core';
+import { Component, inject, signal, computed, ElementRef, viewChild, output } from '@angular/core';
 import { LibraryService } from '../../services/library.service';
 import { SavedSong, AudioSource } from '../../models/audio.models';
 import { SourceValidationService } from '../../services/source-validation.service';
 import { AudioPlayerService } from '../../services/audio-player.service';
 import { SessionService } from '../../services/session.service';
+import { AudioEngineService } from '../../services/audio-engine.service';
 
 @Component({
   selector: 'app-library',
@@ -81,8 +82,78 @@ import { SessionService } from '../../services/session.service';
         </div>
       </div>
 
-      <!-- Hidden Native Audio for Library Player -->
-      <audio #libraryAudio (timeupdate)="onTimeUpdate()" (loadedmetadata)="onLoadedMetadata()" (ended)="onPlaybackEnded()"></audio>
+      <!-- Background AI Separation Live Progress Card -->
+      @if (sessionService.isProcessing()) {
+        <div class="rounded-2xl bg-gradient-to-r from-violet-950/80 via-zinc-900/90 to-violet-950/80 border border-violet-500/50 p-4 text-xs text-violet-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in shadow-xl shadow-violet-600/15">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="h-10 w-10 rounded-xl bg-violet-600/25 text-violet-300 border border-violet-500/40 flex items-center justify-center shrink-0">
+              <svg class="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+              </svg>
+            </div>
+            <div class="overflow-hidden min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-white text-sm truncate">AI Separation Running in Background</span>
+                <span class="px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 font-mono text-[11px] font-bold border border-violet-500/30">
+                  {{ audioEngine.progressPercentage() }}%
+                </span>
+              </div>
+              <p class="text-xs text-zinc-300 truncate mt-0.5">
+                {{ sessionService.currentSource()?.metadata?.name || 'Processing Audio Track' }} • {{ audioEngine.currentStage() }}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="openSeparator.emit()"
+            class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shrink-0 shadow-md transition-all active:scale-95 cursor-pointer">
+            <span>View Progress</span>
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      }
+
+      <!-- Background Separation Completed Celebration Banner -->
+      @if (sessionService.backgroundCompletedSongTitle(); as compTitle) {
+        <div class="rounded-2xl bg-gradient-to-r from-emerald-950/80 via-zinc-900/90 to-emerald-950/80 border border-emerald-500/50 p-4 text-xs text-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in shadow-xl shadow-emerald-600/15">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="h-10 w-10 rounded-xl bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 flex items-center justify-center shrink-0">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </div>
+            <div class="overflow-hidden min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-white text-sm truncate">🎉 Track Separation Complete!</span>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold border border-emerald-500/30">
+                  Ready in Library
+                </span>
+              </div>
+              <p class="text-xs text-zinc-300 truncate mt-0.5">
+                <strong class="text-emerald-200">{{ compTitle }}</strong> was saved with Tight Voice & Music stems.
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              (click)="openSeparator.emit()"
+              class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer">
+              <span>View Stems</span>
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+            <button
+              type="button"
+              (click)="sessionService.backgroundCompletedSongTitle.set(null)"
+              class="p-2 text-zinc-400 hover:text-white rounded-xl hover:bg-zinc-800 transition-colors cursor-pointer"
+              aria-label="Dismiss banner">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      }
 
       <!-- Active In-Library Player Card (When a song is selected) -->
       @if (activeSong(); as song) {
@@ -100,7 +171,7 @@ import { SessionService } from '../../services/session.service';
               <div class="overflow-hidden min-w-0">
                 <div class="flex items-center gap-2">
                   <span class="px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 text-[10px] font-semibold uppercase truncate">
-                    Playing: {{ activeStem() === 'vocals_trimmed' ? 'Continuous Vocals' : activeStem() === 'vocals' ? 'Original Vocals' : 'Instrumental' }}
+                    Playing: {{ activeStem() === 'vocals' ? (song.hasTrimmedGaps ? 'Tight Voice' : 'Voice') : 'Music' }}
                   </span>
                 </div>
                 <h3 class="font-bold text-white text-sm sm:text-base md:text-lg truncate max-w-xs sm:max-w-md font-display mt-0.5">
@@ -108,40 +179,28 @@ import { SessionService } from '../../services/session.service';
                 </h3>
                 <p class="text-xs text-zinc-400 truncate">
                   Duration: {{ validator.formatDuration(song.duration) }}
-                  @if (song.hasTrimmedGaps && activeStem() === 'vocals_trimmed') {
-                    • <span class="text-amber-300 font-medium">Trimmed (-{{ song.savedGapSeconds }}s)</span>
+                  @if (song.hasTrimmedGaps && activeStem() === 'vocals') {
+                    • <span class="text-amber-300 font-medium">Tight Voice (-{{ song.savedGapSeconds }}s)</span>
                   }
                 </p>
               </div>
             </div>
 
-            <!-- Stem Switcher Pills (Balanced 3-column grid on mobile, flex on desktop) -->
-            <div class="w-full sm:w-auto grid grid-cols-3 sm:flex items-center p-1 bg-zinc-950/80 rounded-xl border border-zinc-800 text-xs gap-1">
-              @if (song.vocalsTrimmedFilename) {
-                <button
-                  type="button"
-                  (click)="switchActiveStem('vocals_trimmed')"
-                  class="py-1.5 px-2 sm:px-3 rounded-lg font-medium transition-all text-center truncate"
-                  [class]="activeStem() === 'vocals_trimmed' ? 'bg-violet-600 text-white shadow-sm font-semibold' : 'text-zinc-400 hover:text-zinc-200'">
-                  <span class="sm:hidden">⚡ Tight</span>
-                  <span class="hidden sm:inline">⚡ Tight Vocal</span>
-                </button>
-              }
+            <!-- Stem Switcher Pills: Tight Voice and Music Only -->
+            <div class="w-full sm:w-auto grid grid-cols-2 sm:flex items-center p-1 bg-zinc-950/80 rounded-xl border border-zinc-800 text-xs gap-1">
               <button
                 type="button"
                 (click)="switchActiveStem('vocals')"
-                class="py-1.5 px-2 sm:px-3 rounded-lg font-medium transition-all text-center truncate"
+                class="py-1.5 px-3 rounded-lg font-medium transition-all text-center truncate cursor-pointer"
                 [class]="activeStem() === 'vocals' ? 'bg-violet-600 text-white shadow-sm font-semibold' : 'text-zinc-400 hover:text-zinc-200'">
-                <span class="sm:hidden">⏱️ Orig</span>
-                <span class="hidden sm:inline">⏱️ Original</span>
+                <span>{{ song.hasTrimmedGaps ? '⚡ Tight Voice' : '🎤 Voice' }}</span>
               </button>
               <button
                 type="button"
                 (click)="switchActiveStem('instrumental')"
-                class="py-1.5 px-2 sm:px-3 rounded-lg font-medium transition-all text-center truncate"
+                class="py-1.5 px-3 rounded-lg font-medium transition-all text-center truncate cursor-pointer"
                 [class]="activeStem() === 'instrumental' ? 'bg-indigo-600 text-white shadow-sm font-semibold' : 'text-zinc-400 hover:text-zinc-200'">
-                <span class="sm:hidden">🎸 Music</span>
-                <span class="hidden sm:inline">🎸 Instrumental</span>
+                <span>🎸 Music</span>
               </button>
             </div>
           </div>
@@ -429,7 +488,7 @@ import { SessionService } from '../../services/session.service';
                 <!-- Play in Library Player -->
                 <button
                   type="button"
-                  (click)="activeSong()?.id === song.id ? togglePlay() : playSong(song, 'vocals_trimmed')"
+                  (click)="activeSong()?.id === song.id ? togglePlay() : playSong(song, 'vocals')"
                   class="min-h-[38px] py-2 px-3.5 rounded-xl text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-md active:scale-95 cursor-pointer"
                   [class]="activeSong()?.id === song.id ? 'bg-violet-500 hover:bg-violet-400 ring-2 ring-violet-400/40' : 'bg-violet-600 hover:bg-violet-500'">
                   @if (activeSong()?.id === song.id && isPlaying()) {
@@ -460,30 +519,21 @@ import { SessionService } from '../../services/session.service';
                       <span>Separate</span>
                     </button>
                   } @else {
-                    <!-- Stem Export Buttons -->
+                    <!-- Stem Export Buttons: Tight Voice and Music Only -->
                     <div class="flex items-center bg-zinc-800/80 border border-zinc-700/60 rounded-xl p-0.5 text-xs">
-                      @if (song.vocalsTrimmedFilename) {
-                        <button
-                          type="button"
-                          (click)="libraryService.exportStem(song, 'vocals_trimmed')"
-                          class="min-h-[36px] px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors cursor-pointer"
-                          title="Download Tight Vocals">
-                          Tight
-                        </button>
-                      }
                       <button
                         type="button"
                         (click)="libraryService.exportStem(song, 'vocals')"
                         class="min-h-[36px] px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors cursor-pointer"
-                        title="Download Original Vocals">
-                        Vocals
+                        [title]="song.hasTrimmedGaps ? 'Download Tight Voice' : 'Download Voice'">
+                        {{ song.hasTrimmedGaps ? '⚡ Voice' : 'Voice' }}
                       </button>
                       <button
                         type="button"
                         (click)="libraryService.exportStem(song, 'instrumental')"
                         class="min-h-[36px] px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors cursor-pointer"
-                        title="Download Instrumental">
-                        Music
+                        title="Download Music">
+                        🎸 Music
                       </button>
                     </div>
                   }
@@ -584,34 +634,32 @@ import { SessionService } from '../../services/session.service';
     </div>
   `
 })
-export class LibraryComponent implements OnDestroy {
+export class LibraryComponent {
   readonly libraryService = inject(LibraryService);
   readonly validator = inject(SourceValidationService);
   readonly playerService = inject(AudioPlayerService);
   readonly sessionService = inject(SessionService);
+  readonly audioEngine = inject(AudioEngineService);
 
   readonly openSeparator = output<void>();
 
-  readonly libraryAudioRef = viewChild<ElementRef<HTMLAudioElement>>('libraryAudio');
   readonly deviceFileInputRef = viewChild<ElementRef<HTMLInputElement>>('deviceFileInput');
 
   readonly Math = Math;
 
   readonly searchQuery = signal<string>('');
-  readonly activeSong = signal<SavedSong | null>(null);
-  readonly activeStem = signal<'vocals' | 'vocals_trimmed' | 'instrumental'>('vocals_trimmed');
-  readonly isPlaying = signal<boolean>(false);
-  readonly currentTime = signal<number>(0);
-  readonly trackDuration = signal<number>(0);
 
-  // Music App Queue & Playback Modes
-  readonly isShuffle = signal<boolean>(false);
-  readonly repeatMode = signal<'none' | 'all' | 'one'>('all');
-
-  // Native Volume Controls state
-  readonly volume = signal<number>(1);
-  readonly isMuted = signal<boolean>(false);
-  private prevVolume = 1;
+  // Forward playback signals from LibraryService
+  readonly activeSong = this.libraryService.activeSong;
+  readonly activeStem = this.libraryService.activeStem;
+  readonly isPlaying = this.libraryService.isPlaying;
+  readonly currentTime = this.libraryService.currentTime;
+  readonly trackDuration = this.libraryService.trackDuration;
+  readonly isShuffle = this.libraryService.isShuffle;
+  readonly repeatMode = this.libraryService.repeatMode;
+  readonly volume = this.libraryService.volume;
+  readonly isMuted = this.libraryService.isMuted;
+  readonly currentTrackNumber = this.libraryService.currentTrackNumber;
 
   // Device import & fetch state
   readonly isImporting = signal<boolean>(false);
@@ -620,8 +668,6 @@ export class LibraryComponent implements OnDestroy {
   // Deletion modal & feedback state
   readonly songToDelete = signal<SavedSong | null>(null);
   readonly deleteSuccessNotice = signal<string | null>(null);
-
-  private activeBlobUrl: string | null = null;
 
   readonly filteredSongs = computed(() => {
     const q = this.searchQuery().toLowerCase().trim();
@@ -634,11 +680,6 @@ export class LibraryComponent implements OnDestroy {
     const song = this.activeSong();
     if (!song) return -1;
     return this.filteredSongs().findIndex(s => s.id === song.id);
-  });
-
-  readonly currentTrackNumber = computed(() => {
-    const idx = this.currentTrackIndex();
-    return idx >= 0 ? idx + 1 : 1;
   });
 
   triggerDeviceImport(): void {
@@ -696,231 +737,59 @@ export class LibraryComponent implements OnDestroy {
     this.searchQuery.set(val);
   }
 
-  async playSong(song: SavedSong, stem: 'vocals' | 'vocals_trimmed' | 'instrumental'): Promise<void> {
+  async playSong(song: SavedSong, stem: 'vocals' | 'instrumental' = 'vocals'): Promise<void> {
     this.playerService.stopAll();
-    this.activeSong.set(song);
-    const chosenStem = (stem === 'vocals_trimmed' && !song.vocalsTrimmedFilename) ? 'vocals' : stem;
-    this.activeStem.set(chosenStem);
-    await this.loadAndPlayCurrentStem();
+    await this.libraryService.playSong(song, stem);
   }
 
-  async switchActiveStem(stem: 'vocals' | 'vocals_trimmed' | 'instrumental'): Promise<void> {
-    this.activeStem.set(stem);
-    await this.loadAndPlayCurrentStem();
-  }
-
-  private async loadAndPlayCurrentStem(): Promise<void> {
-    const song = this.activeSong();
-    if (!song) return;
-
-    let filename = song.vocalsFilename;
-    if (this.activeStem() === 'vocals_trimmed' && song.vocalsTrimmedFilename) {
-      filename = song.vocalsTrimmedFilename;
-    } else if (this.activeStem() === 'instrumental') {
-      filename = song.instrumentalFilename;
-    }
-
-    const blob = await this.libraryService.getAudioBlob(filename);
-    if (!blob) {
-      alert('Could not load audio from device storage.');
-      return;
-    }
-
-    if (this.activeBlobUrl) {
-      URL.revokeObjectURL(this.activeBlobUrl);
-    }
-
-    this.activeBlobUrl = URL.createObjectURL(blob);
-    const audio = this.libraryAudioRef()?.nativeElement;
-    if (audio) {
-      audio.src = this.activeBlobUrl;
-      audio.volume = this.isMuted() ? 0 : this.volume();
-      audio.load();
-      audio.play().then(() => {
-        this.isPlaying.set(true);
-      }).catch(err => {
-        console.warn('Playback error:', err);
-        this.isPlaying.set(false);
-      });
-    }
+  async switchActiveStem(stem: 'vocals' | 'instrumental'): Promise<void> {
+    await this.libraryService.switchActiveStem(stem);
   }
 
   togglePlay(): void {
-    const audio = this.libraryAudioRef()?.nativeElement;
-    if (!audio) return;
-
-    if (this.isPlaying()) {
-      audio.pause();
-      this.isPlaying.set(false);
-    } else {
-      audio.play().then(() => {
-        this.isPlaying.set(true);
-      }).catch(() => {
-        this.isPlaying.set(false);
-      });
-    }
+    this.libraryService.togglePlay();
   }
 
   onSeek(e: Event): void {
     const val = parseFloat((e.target as HTMLInputElement).value);
-    const audio = this.libraryAudioRef()?.nativeElement;
-    if (audio) {
-      audio.currentTime = val;
-      this.currentTime.set(val);
-    }
+    this.libraryService.seek(val);
   }
 
   onVolumeChange(e: Event): void {
     const val = parseFloat((e.target as HTMLInputElement).value);
-    this.volume.set(val);
-    this.isMuted.set(val === 0);
-    const audio = this.libraryAudioRef()?.nativeElement;
-    if (audio) {
-      audio.volume = val;
-    }
+    this.libraryService.setVolume(val);
   }
 
   toggleMute(): void {
-    const audio = this.libraryAudioRef()?.nativeElement;
-    if (this.isMuted()) {
-      this.isMuted.set(false);
-      const restore = this.prevVolume || 0.8;
-      this.volume.set(restore);
-      if (audio) audio.volume = restore;
-    } else {
-      this.prevVolume = this.volume();
-      this.isMuted.set(true);
-      if (audio) audio.volume = 0;
-    }
+    this.libraryService.toggleMute();
   }
 
   volumeUp(): void {
-    const next = Math.min(1, Math.round((this.volume() + 0.1) * 100) / 100);
-    this.volume.set(next);
-    this.isMuted.set(false);
-    const audio = this.libraryAudioRef()?.nativeElement;
-    if (audio) audio.volume = next;
+    this.libraryService.volumeUp();
   }
 
   volumeDown(): void {
-    const next = Math.max(0, Math.round((this.volume() - 0.1) * 100) / 100);
-    this.volume.set(next);
-    if (next === 0) {
-      this.isMuted.set(true);
-    }
-    const audio = this.libraryAudioRef()?.nativeElement;
-    if (audio) audio.volume = next;
-  }
-
-  onTimeUpdate(): void {
-    const audio = this.libraryAudioRef()?.nativeElement;
-    if (audio) {
-      this.currentTime.set(audio.currentTime);
-    }
-  }
-
-  onLoadedMetadata(): void {
-    const audio = this.libraryAudioRef()?.nativeElement;
-    if (audio) {
-      this.trackDuration.set(audio.duration || 0);
-    }
+    this.libraryService.volumeDown();
   }
 
   toggleShuffle(): void {
-    this.isShuffle.update(v => !v);
+    this.libraryService.toggleShuffle();
   }
 
   cycleRepeatMode(): void {
-    const current = this.repeatMode();
-    if (current === 'all') {
-      this.repeatMode.set('one');
-    } else if (current === 'one') {
-      this.repeatMode.set('none');
-    } else {
-      this.repeatMode.set('all');
-    }
+    this.libraryService.cycleRepeatMode();
   }
 
   async playPreviousTrack(): Promise<void> {
-    const songs = this.filteredSongs();
-    if (songs.length === 0) return;
-
-    const audio = this.libraryAudioRef()?.nativeElement;
-    // If playback is more than 3 seconds in, restart the song from the beginning
-    if (audio && audio.currentTime > 3) {
-      audio.currentTime = 0;
-      this.currentTime.set(0);
-      return;
-    }
-
-    const currentIdx = this.currentTrackIndex();
-    if (this.isShuffle() && songs.length > 1) {
-      let randomIdx = Math.floor(Math.random() * songs.length);
-      if (randomIdx === currentIdx) {
-        randomIdx = (currentIdx - 1 + songs.length) % songs.length;
-      }
-      await this.playSong(songs[randomIdx], this.activeStem());
-    } else {
-      const prevIdx = (currentIdx - 1 + songs.length) % songs.length;
-      await this.playSong(songs[prevIdx], this.activeStem());
-    }
+    await this.libraryService.playPreviousTrack();
   }
 
   async playNextTrack(autoAdvance = false): Promise<void> {
-    const songs = this.filteredSongs();
-    if (songs.length === 0) return;
-
-    if (this.repeatMode() === 'one' && autoAdvance) {
-      const audio = this.libraryAudioRef()?.nativeElement;
-      if (audio) {
-        audio.currentTime = 0;
-        this.currentTime.set(0);
-        audio.play().catch(() => {});
-        this.isPlaying.set(true);
-      }
-      return;
-    }
-
-    const currentIdx = this.currentTrackIndex();
-    if (this.isShuffle() && songs.length > 1) {
-      let randomIdx = Math.floor(Math.random() * songs.length);
-      if (randomIdx === currentIdx) {
-        randomIdx = (currentIdx + 1) % songs.length;
-      }
-      await this.playSong(songs[randomIdx], this.activeStem());
-    } else {
-      const nextIdx = currentIdx + 1;
-      if (nextIdx >= songs.length) {
-        if (this.repeatMode() === 'all') {
-          await this.playSong(songs[0], this.activeStem());
-        } else {
-          // Playlist finished, stop playback
-          this.isPlaying.set(false);
-          this.currentTime.set(0);
-        }
-      } else {
-        await this.playSong(songs[nextIdx], this.activeStem());
-      }
-    }
-  }
-
-  onPlaybackEnded(): void {
-    // Automatically advance to the next song in the queue (or repeat / shuffle)
-    this.playNextTrack(true);
+    await this.libraryService.playNextTrack(autoAdvance);
   }
 
   closePlayer(): void {
-    const audio = this.libraryAudioRef()?.nativeElement;
-    if (audio) {
-      audio.pause();
-      audio.src = '';
-    }
-    if (this.activeBlobUrl) {
-      URL.revokeObjectURL(this.activeBlobUrl);
-      this.activeBlobUrl = null;
-    }
-    this.activeSong.set(null);
-    this.isPlaying.set(false);
+    this.libraryService.closePlayer();
   }
 
   promptDelete(song: SavedSong): void {
@@ -931,10 +800,6 @@ export class LibraryComponent implements OnDestroy {
     const song = this.songToDelete();
     if (!song) return;
 
-    if (this.activeSong()?.id === song.id) {
-      this.closePlayer();
-    }
-
     this.songToDelete.set(null);
     const title = song.title;
 
@@ -944,9 +809,5 @@ export class LibraryComponent implements OnDestroy {
     setTimeout(() => {
       this.deleteSuccessNotice.set(null);
     }, 4000);
-  }
-
-  ngOnDestroy(): void {
-    this.closePlayer();
   }
 }

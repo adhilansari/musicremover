@@ -2,6 +2,7 @@ import { Component, inject, input, output } from '@angular/core';
 import { PwaService } from '../../services/pwa.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
 import { LibraryService } from '../../services/library.service';
+import { SessionService } from '../../services/session.service';
 
 @Component({
   selector: 'app-header',
@@ -35,10 +36,15 @@ import { LibraryService } from '../../services/library.service';
               (click)="tabChange.emit('separator')"
               class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer"
               [class]="currentTab() === 'separator' ? 'bg-violet-600 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-200'">
-              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg class="h-3.5 w-3.5" [class.animate-spin]="sessionService.isProcessing()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
               </svg>
               <span>Separate</span>
+              @if (sessionService.isProcessing()) {
+                <span class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-violet-400/20 text-violet-300 border border-violet-400/30 animate-pulse">
+                  {{ engineService.progressPercentage() }}%
+                </span>
+              }
             </button>
 
             <button
@@ -150,10 +156,15 @@ import { LibraryService } from '../../services/library.service';
         (click)="tabChange.emit('separator')"
         class="flex-1 min-h-[46px] rounded-xl flex items-center justify-center gap-2 font-semibold text-xs transition-all active:scale-98 cursor-pointer"
         [class]="currentTab() === 'separator' ? 'bg-violet-600 text-white shadow-md shadow-violet-600/30 font-bold' : 'text-zinc-400 hover:text-zinc-200 bg-zinc-900/60 border border-zinc-800/60'">
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <svg class="h-4 w-4" [class.animate-spin]="sessionService.isProcessing()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
           <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
         </svg>
         <span>Separate Music</span>
+        @if (sessionService.isProcessing()) {
+          <span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-violet-400/30 text-violet-200 animate-pulse">
+            {{ engineService.progressPercentage() }}%
+          </span>
+        }
       </button>
 
       <button
@@ -178,6 +189,7 @@ export class HeaderComponent {
   readonly pwaService = inject(PwaService);
   readonly engineService = inject(AudioEngineService);
   readonly libraryService = inject(LibraryService);
+  readonly sessionService = inject(SessionService);
 
   readonly currentTab = input<'separator' | 'library'>('separator');
   readonly tabChange = output<'separator' | 'library'>();

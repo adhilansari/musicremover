@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, output } from '@angular/core';
 import { SessionService } from '../../services/session.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
 
@@ -60,12 +60,23 @@ import { AudioEngineService } from '../../services/audio-engine.service';
           </div>
         </div>
 
-        <!-- Cancel Button -->
-        <div class="pt-4 border-t border-zinc-800/80">
+        <!-- Action Buttons (Background Operation Support) -->
+        <div class="pt-4 border-t border-zinc-800/80 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            (click)="openLibrary.emit()"
+            class="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold shadow-lg shadow-violet-600/30 flex items-center gap-2 transition-all cursor-pointer">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 18V5l12-2v13"/>
+              <circle cx="6" cy="18" r="3"/>
+              <circle cx="18" cy="16" r="3"/>
+            </svg>
+            <span>Listen to Library in Background →</span>
+          </button>
           <button
             type="button"
             (click)="sessionService.cancelProcessing()"
-            class="px-5 py-2.5 rounded-xl border border-zinc-700 hover:border-red-500/50 hover:bg-red-500/10 text-zinc-300 hover:text-red-300 text-xs font-semibold transition-all">
+            class="px-5 py-2.5 rounded-xl border border-zinc-700 hover:border-red-500/50 hover:bg-red-500/10 text-zinc-300 hover:text-red-300 text-xs font-semibold transition-all cursor-pointer">
             Cancel Processing
           </button>
         </div>
@@ -78,4 +89,5 @@ import { AudioEngineService } from '../../services/audio-engine.service';
 export class ProcessingComponent {
   readonly sessionService = inject(SessionService);
   readonly audioEngine = inject(AudioEngineService);
+  readonly openLibrary = output<void>();
 }

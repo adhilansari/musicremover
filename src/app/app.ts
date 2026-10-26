@@ -9,6 +9,7 @@ import { PrivacyModalComponent } from './shared/components/privacy-modal.compone
 import { HowItWorksModalComponent } from './shared/components/how-it-works-modal.component';
 import { SessionService } from './services/session.service';
 import { PwaService } from './services/pwa.service';
+import { LibraryService } from './services/library.service';
 
 @Component({
   selector: 'app-root',
@@ -28,6 +29,7 @@ import { PwaService } from './services/pwa.service';
 export class App {
   readonly sessionService = inject(SessionService);
   readonly pwaService = inject(PwaService);
+  readonly libraryService = inject(LibraryService);
 
   readonly activeTab = signal<'separator' | 'library'>('separator');
   readonly showPrivacyModal = signal<boolean>(false);

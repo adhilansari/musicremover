@@ -16,7 +16,58 @@ export class LibraryService {
   readonly isLoading = signal<boolean>(false);
   readonly selectedSongForPlayback = signal<SavedSong | null>(null);
 
+  // Global Background Audio Playback Engine State
+  private audioInstance: HTMLAudioElement | null = null;
+  private activeBlobUrl: string | null = null;
+  private prevVolume = 1;
+
+  readonly activeSong = signal<SavedSong | null>(null);
+  readonly activeStem = signal<'vocals' | 'instrumental'>('vocals');
+  readonly isPlaying = signal<boolean>(false);
+  readonly currentTime = signal<number>(0);
+  readonly trackDuration = signal<number>(0);
+
+  readonly isShuffle = signal<boolean>(false);
+  readonly repeatMode = signal<'none' | 'all' | 'one'>('all');
+
+  // Persistent volume settings (keeps sound volume setting across tracks and reloads)
+  private getSavedVolume(): number {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const val = localStorage.getItem('purestem_player_volume');
+        if (val !== null) {
+          const num = parseFloat(val);
+          if (!isNaN(num) && num >= 0 && num <= 1) return num;
+        }
+      } catch {}
+    }
+    return 0.8;
+  }
+
+  private getSavedMuted(): boolean {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        return localStorage.getItem('purestem_player_muted') === 'true';
+      } catch {}
+    }
+    return false;
+  }
+
+  readonly volume = signal<number>(this.getSavedVolume());
+  readonly isMuted = signal<boolean>(this.getSavedMuted());
+
   readonly songCount = computed(() => this.songs().length);
+
+  readonly currentTrackIndex = computed(() => {
+    const song = this.activeSong();
+    if (!song) return -1;
+    return this.songs().findIndex(s => s.id === song.id);
+  });
+
+  readonly currentTrackNumber = computed(() => {
+    const idx = this.currentTrackIndex();
+    return idx >= 0 ? idx + 1 : 1;
+  });
 
   readonly totalStorageFormatted = computed(() => {
     const bytes = this.songs().reduce((acc, s) => acc + (s.sizeBytes || 0), 0);
@@ -118,27 +169,23 @@ export class LibraryService {
     const cleanTitle = (customTitle || result.sourceFilename).replace(/\.[^/.]+$/, '').trim();
     const format = result.vocals.format;
 
+    // Keep ONLY the tight voice and music stems (avoid duplicate/untrimmed storage)
+    const primaryVocalsBlob = result.vocalsTrimmed ? result.vocalsTrimmed.blob : result.vocals.blob;
     const vocalsFilename = `${songId}_vocals.${format}`;
-    const vocalsTrimmedFilename = result.vocalsTrimmed ? `${songId}_vocals_trimmed.${format}` : undefined;
     const instrumentalFilename = `${songId}_instrumental.${format}`;
 
     // Write audio blobs to OPFS (with IndexedDB fallback)
-    await this.writeAudioFile(vocalsFilename, result.vocals.blob);
-    if (result.vocalsTrimmed && vocalsTrimmedFilename) {
-      await this.writeAudioFile(vocalsTrimmedFilename, result.vocalsTrimmed.blob);
-    }
+    await this.writeAudioFile(vocalsFilename, primaryVocalsBlob);
     await this.writeAudioFile(instrumentalFilename, result.instrumental.blob);
 
-    const sizeBytes = result.vocals.blob.size +
-      (result.vocalsTrimmed ? result.vocalsTrimmed.blob.size : 0) +
-      result.instrumental.blob.size;
+    const sizeBytes = primaryVocalsBlob.size + result.instrumental.blob.size;
 
     const savedSong: SavedSong = {
       id: songId,
       title: cleanTitle,
       sourceType: result.sourceFilename.toLowerCase().includes('youtube') ? 'youtube' : 'file',
       thumbnailUrl,
-      duration: result.duration,
+      duration: (result.hasTrimmedGaps && result.trimmedDuration !== undefined) ? result.trimmedDuration : result.duration,
       trimmedDuration: result.trimmedDuration,
       savedGapSeconds: result.savedGapSeconds,
       hasTrimmedGaps: result.hasTrimmedGaps,
@@ -146,7 +193,6 @@ export class LibraryService {
       createdAt: Date.now(),
       sizeBytes,
       vocalsFilename,
-      vocalsTrimmedFilename,
       instrumentalFilename
     };
 
@@ -231,6 +277,9 @@ export class LibraryService {
     if (this.selectedSongForPlayback()?.id === id) {
       this.selectedSongForPlayback.set(null);
     }
+    if (this.activeSong()?.id === id) {
+      this.closePlayer();
+    }
 
     // Delete files from OPFS
     try {
@@ -284,17 +333,11 @@ export class LibraryService {
   /**
    * Exports an individual stem from a saved library song to the user's Downloads.
    */
-  async exportStem(song: SavedSong, stemType: 'vocals' | 'vocals_trimmed' | 'instrumental'): Promise<void> {
-    let filename = song.vocalsFilename;
-    let label = 'Vocals (Original)';
-
-    if (stemType === 'vocals_trimmed' && song.vocalsTrimmedFilename) {
-      filename = song.vocalsTrimmedFilename;
-      label = 'Vocals (Continuous)';
-    } else if (stemType === 'instrumental') {
-      filename = song.instrumentalFilename;
-      label = 'Instrumental';
-    }
+  async exportStem(song: SavedSong, stemType: 'vocals' | 'instrumental'): Promise<void> {
+    const filename = (stemType === 'instrumental')
+      ? song.instrumentalFilename
+      : (song.vocalsTrimmedFilename || song.vocalsFilename);
+    const label = (stemType === 'instrumental') ? 'Music' : (song.hasTrimmedGaps ? 'Tight Voice' : 'Voice');
 
     const blob = await this.getAudioBlob(filename);
     if (!blob) {
@@ -373,6 +416,243 @@ export class LibraryService {
   isAlreadySaved(title: string): boolean {
     const clean = title.replace(/\.[^/.]+$/, '').trim().toLowerCase();
     return this.songs().some(s => s.title.toLowerCase() === clean);
+  }
+
+  // ==========================================
+  // Audio Playback Engine Methods (Background Capable)
+  // ==========================================
+
+  private getAudio(): HTMLAudioElement | null {
+    if (!this.audioInstance && typeof window !== 'undefined') {
+      this.audioInstance = new Audio();
+      this.audioInstance.addEventListener('timeupdate', () => {
+        this.currentTime.set(this.audioInstance?.currentTime || 0);
+      });
+      this.audioInstance.addEventListener('loadedmetadata', () => {
+        this.trackDuration.set(this.audioInstance?.duration || 0);
+      });
+      this.audioInstance.addEventListener('ended', () => {
+        this.playNextTrack(true);
+      });
+      this.audioInstance.addEventListener('play', () => {
+        this.isPlaying.set(true);
+      });
+      this.audioInstance.addEventListener('pause', () => {
+        this.isPlaying.set(false);
+      });
+    }
+    return this.audioInstance;
+  }
+
+  async playSong(song: SavedSong, stem: 'vocals' | 'instrumental' = 'vocals'): Promise<void> {
+    this.activeSong.set(song);
+    this.activeStem.set(stem);
+    await this.loadAndPlayCurrentStem();
+  }
+
+  async switchActiveStem(stem: 'vocals' | 'instrumental'): Promise<void> {
+    this.activeStem.set(stem);
+    await this.loadAndPlayCurrentStem();
+  }
+
+  private async loadAndPlayCurrentStem(): Promise<void> {
+    const song = this.activeSong();
+    if (!song) return;
+
+    // Use tight voice (vocals) or music (instrumental)
+    const filename = (this.activeStem() === 'instrumental')
+      ? song.instrumentalFilename
+      : (song.vocalsTrimmedFilename || song.vocalsFilename);
+
+    const blob = await this.getAudioBlob(filename);
+    if (!blob) {
+      alert('Could not load audio track from device storage.');
+      return;
+    }
+
+    if (this.activeBlobUrl) {
+      URL.revokeObjectURL(this.activeBlobUrl);
+    }
+    this.activeBlobUrl = URL.createObjectURL(blob);
+
+    const audio = this.getAudio();
+    if (audio) {
+      audio.src = this.activeBlobUrl;
+      // Maintain persistent volume setting (never auto reset to 100%)
+      const targetVol = this.isMuted() ? 0 : this.volume();
+      audio.volume = targetVol;
+      audio.load();
+      audio.play().then(() => {
+        this.isPlaying.set(true);
+      }).catch(err => {
+        console.warn('[PureStem Audio] Playback prevented:', err);
+        this.isPlaying.set(false);
+      });
+    }
+  }
+
+  togglePlay(): void {
+    const audio = this.getAudio();
+    if (!audio || !this.activeSong()) return;
+
+    if (this.isPlaying()) {
+      audio.pause();
+      this.isPlaying.set(false);
+    } else {
+      audio.play().then(() => {
+        this.isPlaying.set(true);
+      }).catch(() => {
+        this.isPlaying.set(false);
+      });
+    }
+  }
+
+  seek(val: number): void {
+    const audio = this.getAudio();
+    if (audio) {
+      audio.currentTime = val;
+      this.currentTime.set(val);
+    }
+  }
+
+  setVolume(val: number): void {
+    const clamped = Math.max(0, Math.min(1, Math.round(val * 100) / 100));
+    this.volume.set(clamped);
+    this.isMuted.set(clamped === 0);
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        localStorage.setItem('purestem_player_volume', clamped.toString());
+        localStorage.setItem('purestem_player_muted', (clamped === 0).toString());
+      } catch {}
+    }
+    const audio = this.getAudio();
+    if (audio) {
+      audio.volume = clamped;
+    }
+  }
+
+  toggleMute(): void {
+    const audio = this.getAudio();
+    if (this.isMuted()) {
+      this.isMuted.set(false);
+      const restore = this.prevVolume || 0.8;
+      this.volume.set(restore);
+      if (typeof window !== 'undefined' && window.localStorage) {
+        try {
+          localStorage.setItem('purestem_player_muted', 'false');
+          localStorage.setItem('purestem_player_volume', restore.toString());
+        } catch {}
+      }
+      if (audio) audio.volume = restore;
+    } else {
+      this.prevVolume = this.volume();
+      this.isMuted.set(true);
+      if (typeof window !== 'undefined' && window.localStorage) {
+        try {
+          localStorage.setItem('purestem_player_muted', 'true');
+        } catch {}
+      }
+      if (audio) audio.volume = 0;
+    }
+  }
+
+  volumeUp(): void {
+    const next = Math.min(1, Math.round((this.volume() + 0.1) * 100) / 100);
+    this.setVolume(next);
+  }
+
+  volumeDown(): void {
+    const next = Math.max(0, Math.round((this.volume() - 0.1) * 100) / 100);
+    this.setVolume(next);
+  }
+
+  toggleShuffle(): void {
+    this.isShuffle.update(v => !v);
+  }
+
+  cycleRepeatMode(): void {
+    const current = this.repeatMode();
+    if (current === 'all') {
+      this.repeatMode.set('one');
+    } else if (current === 'one') {
+      this.repeatMode.set('none');
+    } else {
+      this.repeatMode.set('all');
+    }
+  }
+
+  async playPreviousTrack(): Promise<void> {
+    const list = this.songs();
+    if (list.length === 0) return;
+
+    const audio = this.getAudio();
+    if (audio && audio.currentTime > 3) {
+      audio.currentTime = 0;
+      this.currentTime.set(0);
+      return;
+    }
+
+    const currentIdx = this.currentTrackIndex();
+    if (this.isShuffle() && list.length > 1) {
+      let randomIdx = Math.floor(Math.random() * list.length);
+      if (randomIdx === currentIdx) {
+        randomIdx = (currentIdx - 1 + list.length) % list.length;
+      }
+      await this.playSong(list[randomIdx], this.activeStem());
+    } else {
+      const prevIdx = (currentIdx - 1 + list.length) % list.length;
+      await this.playSong(list[prevIdx], this.activeStem());
+    }
+  }
+
+  async playNextTrack(autoAdvance = false): Promise<void> {
+    const list = this.songs();
+    if (list.length === 0) return;
+
+    if (this.repeatMode() === 'one' && autoAdvance) {
+      const audio = this.getAudio();
+      if (audio) {
+        audio.currentTime = 0;
+        this.currentTime.set(0);
+        audio.play().catch(() => {});
+        this.isPlaying.set(true);
+      }
+      return;
+    }
+
+    const currentIdx = this.currentTrackIndex();
+    if (this.isShuffle() && list.length > 1) {
+      let randomIdx = Math.floor(Math.random() * list.length);
+      if (randomIdx === currentIdx) {
+        randomIdx = (currentIdx + 1) % list.length;
+      }
+      await this.playSong(list[randomIdx], this.activeStem());
+    } else {
+      const nextIdx = currentIdx + 1;
+      if (nextIdx >= list.length) {
+        if (this.repeatMode() === 'all') {
+          await this.playSong(list[0], this.activeStem());
+        } else {
+          this.isPlaying.set(false);
+          this.currentTime.set(0);
+        }
+      } else {
+        await this.playSong(list[nextIdx], this.activeStem());
+      }
+    }
+  }
+
+  closePlayer(): void {
+    if (this.audioInstance) {
+      this.audioInstance.pause();
+      this.audioInstance.src = '';
+    }
+    if (this.activeBlobUrl) {
+      URL.revokeObjectURL(this.activeBlobUrl);
+      this.activeBlobUrl = null;
+    }
+    this.activeSong.set(null);
+    this.isPlaying.set(false);
   }
 }
 

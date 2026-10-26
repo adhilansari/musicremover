@@ -7,6 +7,7 @@ import {
 } from '../models/audio.models';
 import { AudioEngineService } from './audio-engine.service';
 import { AudioPlayerService } from './audio-player.service';
+import { LibraryService } from './library.service';
 
 @Injectable({
   providedIn: 'root'
@@ -14,6 +15,7 @@ import { AudioPlayerService } from './audio-player.service';
 export class SessionService {
   private readonly audioEngine = inject(AudioEngineService);
   private readonly audioPlayer = inject(AudioPlayerService);
+  private readonly libraryService = inject(LibraryService);
 
   // Active Session State
   readonly currentSource = signal<AudioSource | null>(null);
@@ -21,6 +23,7 @@ export class SessionService {
   readonly separationResult = signal<SeparationResult | null>(null);
   readonly isProcessing = signal<boolean>(false);
   readonly sessionError = signal<string | null>(null);
+  readonly backgroundCompletedSongTitle = signal<string | null>(null);
 
   constructor() {
     // Register beforeunload handler to trigger cleanup if user navigates away or refreshes
@@ -59,6 +62,7 @@ export class SessionService {
 
     this.isProcessing.set(true);
     this.sessionError.set(null);
+    this.backgroundCompletedSongTitle.set(null);
 
     try {
       let result: SeparationResult;
@@ -72,6 +76,18 @@ export class SessionService {
         result = await this.audioEngine.separateAudio(source.file!, this.selectedFormat());
       }
       this.separationResult.set(result);
+
+      // Automatically persist separated stems (Tight Voice & Music) to Library
+      try {
+        const cleanTitle = (source.sourceType === 'youtube' && source.youtubeMetadata?.title)
+          ? source.youtubeMetadata.title
+          : (source.metadata?.name || result.sourceFilename);
+        const thumb = source.youtubeMetadata?.thumbnailUrl;
+        await this.libraryService.saveSeparation(result, cleanTitle, thumb);
+        this.backgroundCompletedSongTitle.set(cleanTitle);
+      } catch (saveErr) {
+        console.warn('[PureStem] Auto-save to library notice:', saveErr);
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Separation failed';
       this.sessionError.set(message);
@@ -148,6 +164,7 @@ export class SessionService {
     this.currentSource.set(null);
     this.isProcessing.set(false);
     this.sessionError.set(null);
+    this.backgroundCompletedSongTitle.set(null);
     this.audioEngine.processingStatus.set('idle');
     this.audioEngine.progressPercentage.set(0);
     this.audioEngine.currentStage.set('');
