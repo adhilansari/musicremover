@@ -164,6 +164,7 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
                   type="url"
                   [value]="youtubeInputUrl()"
                   (input)="onYouTubeInput($event)"
+                  (keydown.enter)="fetchYouTubeInfo()"
                   placeholder="Paste YouTube or Shorts URL (e.g. https://www.youtube.com/watch?v=...)"
                   class="w-full rounded-xl bg-zinc-950/80 border border-zinc-700/80 px-4 py-3 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500" />
               </div>
@@ -191,8 +192,8 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
                   </div>
                 </div>
 
-                <!-- Legal / Authorized Extraction Disclosure (Section 3.B & 12) -->
-                <div class="rounded-xl bg-violet-500/10 border border-violet-500/20 p-3.5 text-xs text-violet-300/90 space-y-2">
+                <!-- Ready Status Notice -->
+                <div class="rounded-xl bg-violet-500/10 border border-violet-500/20 p-3.5 text-xs text-violet-300/90 space-y-1.5">
                   <div class="flex items-center gap-1.5 font-semibold text-violet-200">
                     <svg class="h-4 w-4 shrink-0 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <polygon points="5 3 19 12 5 21 5 3"/>
@@ -200,20 +201,8 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
                     Ready for AI Separation
                   </div>
                   <p class="leading-relaxed text-zinc-300">
-                    PureStem will stream this track, convert it to 44.1kHz audio, and run the HTDemucs AI model to isolate vocals and instrumental stems.
+                    Audio stream will be normalized to 44.1kHz stereo and processed with the HTDemucs AI model. Click <strong>Separate Music</strong> below to begin.
                   </p>
-                  
-                  <button
-                    type="button"
-                    (click)="separateYouTubeSource()"
-                    [disabled]="sessionService.isProcessing()"
-                    class="w-full mt-2 py-3 px-5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 font-bold text-xs sm:text-sm text-white shadow-lg shadow-violet-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                      <circle cx="12" cy="12" r="3" />
-                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                    </svg>
-                    <span>Separate This YouTube Music</span>
-                  </button>
                 </div>
               </div>
             }
