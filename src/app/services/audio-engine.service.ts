@@ -184,6 +184,17 @@ export class AudioEngineService {
             const instRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}/stream/instrumental?format=${format}`);
             const instBlob = await instRes.blob();
 
+            // Fetch original unedited audio blob if available
+            let originalBlob: Blob | undefined;
+            let originalUrl: string | undefined;
+            try {
+              const origRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}/stream/original`);
+              if (origRes.ok) {
+                originalBlob = await origRes.blob();
+                originalUrl = URL.createObjectURL(originalBlob);
+              }
+            } catch {}
+
             // Fetch zip blob if available
             let zipBlob: Blob | undefined;
             try {
@@ -235,6 +246,14 @@ export class AudioEngineService {
                 format,
                 duration: durationSec
               },
+              original: (originalBlob && originalUrl) ? {
+                trackType: 'original',
+                title: `${this.stripExtension(displayName)} — Original Audio`,
+                blobUrl: originalUrl,
+                blob: originalBlob,
+                format: 'wav',
+                duration: durationSec
+              } : undefined,
               zipBlobUrl: zipUrl,
               zipBlob,
               createdAt: Date.now()
@@ -347,6 +366,14 @@ export class AudioEngineService {
                 blobUrl: instUrl,
                 blob: instBlob,
                 format: 'wav',
+                duration
+              },
+              original: {
+                trackType: 'original',
+                title: `${this.stripExtension(file.name)} — Original Audio`,
+                blobUrl: URL.createObjectURL(file),
+                blob: file,
+                format: (file.name.split('.').pop()?.toLowerCase() || 'wav') as OutputFormat,
                 duration
               },
               createdAt: Date.now()

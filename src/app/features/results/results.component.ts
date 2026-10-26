@@ -444,13 +444,27 @@ import { LibraryService } from '../../services/library.service';
             <button
               type="button"
               (click)="downloadBothZip()"
-              class="flex-1 sm:flex-initial py-3.5 px-6 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 font-bold text-white text-xs sm:text-sm shadow-lg shadow-violet-600/25 flex items-center justify-center gap-2 transition-all active:scale-95">
+              class="flex-1 sm:flex-initial py-3.5 px-6 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 font-bold text-white text-xs sm:text-sm shadow-lg shadow-violet-600/25 flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer">
               <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
                 <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
                 <line x1="12" y1="22.08" x2="12" y2="12"/>
               </svg>
               <span>Download Both Tracks (.ZIP)</span>
+            </button>
+
+            <!-- Download Original (Unedited) File Button -->
+            <button
+              type="button"
+              (click)="downloadOriginalAudio()"
+              class="flex-1 sm:flex-initial py-3.5 px-5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-amber-500/30 hover:border-amber-500/60 text-amber-200 hover:text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer shadow-md"
+              title="Download original audio file as uploaded or extracted without any AI editing">
+              <svg class="h-4 w-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>Download Original (Unedited)</span>
             </button>
 
             <!-- Save to Device Library Button -->
@@ -527,8 +541,13 @@ export class ResultsComponent implements AfterViewInit {
   readonly vocalsPlaybackMode = signal<'trimmed' | 'original'>('trimmed');
   readonly downloadSuccessNotice = signal<string | null>(null);
   readonly isSavingToLibrary = signal<boolean>(false);
-  readonly isSavedToLibrary = signal<boolean>(false);
   readonly librarySaveNotice = signal<string | null>(null);
+
+  readonly isSavedToLibrary = computed(() => {
+    const res = this.sessionService.separationResult();
+    if (!res) return false;
+    return !!this.libraryService.findSavedSong(res.jobId, this.getBaseFilename());
+  });
 
   readonly activeVocalsTrack = computed(() => {
     const res = this.sessionService.separationResult();
@@ -548,11 +567,6 @@ export class ResultsComponent implements AfterViewInit {
     }
     if (iAudio) {
       this.playerService.registerPlayer('instrumental', iAudio);
-    }
-
-    const res = this.sessionService.separationResult();
-    if (res && this.libraryService.isAlreadySaved(this.getBaseFilename())) {
-      this.isSavedToLibrary.set(true);
     }
   }
 
@@ -614,13 +628,13 @@ export class ResultsComponent implements AfterViewInit {
     this.sessionService.purgeServerJob();
     this.downloadSuccessNotice.set(filename);
 
-    // Automatically add to device library if not already saved
+    // If not already in library, save to device library (guaranteed deduplication)
     if (!this.isSavedToLibrary()) {
       try {
         const res = this.sessionService.separationResult();
         if (res) {
-          await this.libraryService.saveSeparation(res, this.getBaseFilename());
-          this.isSavedToLibrary.set(true);
+          const thumb = this.sessionService.currentSource()?.youtubeMetadata?.thumbnailUrl;
+          await this.libraryService.saveSeparation(res, this.getBaseFilename(), thumb);
         }
       } catch (err) {
         console.warn('Auto-save to library notice:', err);
@@ -634,8 +648,11 @@ export class ResultsComponent implements AfterViewInit {
     }, 8000);
   }
 
-
   getBaseFilename(): string {
+    const source = this.sessionService.currentSource();
+    if (source?.youtubeMetadata?.title) {
+      return source.youtubeMetadata.title.replace(/[\\/*?:"<>|]/g, '_').replace(/\s+/g, ' ').trim();
+    }
     const original = this.sessionService.separationResult()?.sourceFilename || 'PureStem Track';
     const idx = original.lastIndexOf('.');
     const base = idx !== -1 ? original.substring(0, idx) : original;
@@ -646,10 +663,16 @@ export class ResultsComponent implements AfterViewInit {
     const res = this.sessionService.separationResult();
     if (!res || this.isSavingToLibrary()) return;
 
+    if (this.isSavedToLibrary()) {
+      this.librarySaveNotice.set(`"${this.getBaseFilename()}" is already saved in your device library!`);
+      setTimeout(() => this.librarySaveNotice.set(null), 5000);
+      return;
+    }
+
     this.isSavingToLibrary.set(true);
     try {
-      await this.libraryService.saveSeparation(res, this.getBaseFilename());
-      this.isSavedToLibrary.set(true);
+      const thumb = this.sessionService.currentSource()?.youtubeMetadata?.thumbnailUrl;
+      await this.libraryService.saveSeparation(res, this.getBaseFilename(), thumb);
       this.librarySaveNotice.set(`"${this.getBaseFilename()}" is stored permanently on your device!`);
       setTimeout(() => {
         this.librarySaveNotice.set(null);
@@ -712,6 +735,51 @@ export class ResultsComponent implements AfterViewInit {
     if (success) {
       this.handleSuccessfulDownload(zipName);
     }
+  }
+
+  async downloadOriginalAudio(): Promise<void> {
+    const res = this.sessionService.separationResult();
+    const source = this.sessionService.currentSource();
+
+    // 1. If user uploaded a local audio file, download the exact source file
+    if (source?.file) {
+      const origName = source.file.name;
+      const success = await this.downloadService.downloadBlob(source.file, origName);
+      if (success) {
+        this.handleSuccessfulDownload(origName);
+      }
+      return;
+    }
+
+    // 2. If original track is already packaged in separation result
+    if (res?.original?.blob) {
+      const origName = `${this.getBaseFilename()} — Original.${res.original.format}`;
+      const success = await this.downloadService.downloadBlob(res.original.blob, origName);
+      if (success) {
+        this.handleSuccessfulDownload(origName);
+      }
+      return;
+    }
+
+    // 3. If extracted from YouTube via backend, fetch pristine original input stream
+    if (res?.jobId && res.engine === 'local-ai') {
+      try {
+        const streamRes = await fetch(`http://127.0.0.1:8000/api/jobs/${res.jobId}/stream/original`);
+        if (streamRes.ok) {
+          const blob = await streamRes.blob();
+          const origName = `${this.getBaseFilename()} — Original.wav`;
+          const success = await this.downloadService.downloadBlob(blob, origName);
+          if (success) {
+            this.handleSuccessfulDownload(origName);
+          }
+          return;
+        }
+      } catch (err) {
+        console.warn('Backend original stream retrieval failed:', err);
+      }
+    }
+
+    alert('Original unedited audio stream is not available for this session.');
   }
 
   clearSession(): void {

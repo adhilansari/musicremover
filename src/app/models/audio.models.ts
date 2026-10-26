@@ -41,7 +41,7 @@ export interface YouTubeMetadata {
 }
 
 export interface AudioTrackResult {
-  trackType: 'vocals' | 'vocals_trimmed' | 'instrumental';
+  trackType: 'vocals' | 'vocals_trimmed' | 'instrumental' | 'original';
   title: string;
   blobUrl: string;
   blob: Blob;
@@ -60,6 +60,7 @@ export interface SeparationResult {
   vocals: AudioTrackResult;
   vocalsTrimmed?: AudioTrackResult;
   instrumental: AudioTrackResult;
+  original?: AudioTrackResult;
   zipBlobUrl?: string;
   zipBlob?: Blob;
   createdAt: number;
@@ -75,6 +76,7 @@ export interface EngineHealth {
 
 export interface SavedSong {
   id: string;
+  jobId?: string;
   title: string;
   sourceType: 'file' | 'youtube';
   thumbnailUrl?: string;
@@ -87,5 +89,5 @@ export interface SavedSong {
   sizeBytes: number;
   vocalsFilename: string;
   vocalsTrimmedFilename?: string;
-  instrumentalFilename: string;
+  instrumentalFilename?: string;
 }

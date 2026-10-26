@@ -170,38 +170,25 @@ import { AudioEngineService } from '../../services/audio-engine.service';
               }
               <div class="overflow-hidden min-w-0">
                 <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 text-[10px] font-semibold uppercase truncate">
-                    Playing: {{ activeStem() === 'vocals' ? (song.hasTrimmedGaps ? 'Tight Voice' : 'Voice') : 'Music' }}
-                  </span>
                 </div>
                 <h3 class="font-bold text-white text-sm sm:text-base md:text-lg truncate max-w-xs sm:max-w-md font-display mt-0.5">
                   {{ song.title }}
                 </h3>
                 <p class="text-xs text-zinc-400 truncate">
                   Duration: {{ validator.formatDuration(song.duration) }}
-                  @if (song.hasTrimmedGaps && activeStem() === 'vocals') {
-                    • <span class="text-amber-300 font-medium">Tight Voice (-{{ song.savedGapSeconds }}s)</span>
+                  @if (song.hasTrimmedGaps) {
+                    • <span class="text-amber-300 font-medium">Gaps Trimmed (-{{ song.savedGapSeconds }}s)</span>
                   }
                 </p>
               </div>
             </div>
 
-            <!-- Stem Switcher Pills: Tight Voice and Music Only -->
-            <div class="w-full sm:w-auto grid grid-cols-2 sm:flex items-center p-1 bg-zinc-950/80 rounded-xl border border-zinc-800 text-xs gap-1">
-              <button
-                type="button"
-                (click)="switchActiveStem('vocals')"
-                class="py-1.5 px-3 rounded-lg font-medium transition-all text-center truncate cursor-pointer"
-                [class]="activeStem() === 'vocals' ? 'bg-violet-600 text-white shadow-sm font-semibold' : 'text-zinc-400 hover:text-zinc-200'">
-                <span>{{ song.hasTrimmedGaps ? '⚡ Tight Voice' : '🎤 Voice' }}</span>
-              </button>
-              <button
-                type="button"
-                (click)="switchActiveStem('instrumental')"
-                class="py-1.5 px-3 rounded-lg font-medium transition-all text-center truncate cursor-pointer"
-                [class]="activeStem() === 'instrumental' ? 'bg-indigo-600 text-white shadow-sm font-semibold' : 'text-zinc-400 hover:text-zinc-200'">
-                <span>🎸 Music</span>
-              </button>
+            <!-- Track Mode Badge: Tight Vocal Only -->
+            <div class="w-full sm:w-auto flex items-center justify-end">
+              <span class="px-3 py-1.5 rounded-xl bg-violet-950/60 border border-violet-500/30 text-violet-200 text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                <span class="h-1.5 w-1.5 rounded-full bg-violet-400 animate-ping"></span>
+                <span>Final Tight Vocal Only</span>
+              </span>
             </div>
           </div>
 
@@ -518,24 +505,19 @@ import { AudioEngineService } from '../../services/audio-engine.service';
                       </svg>
                       <span>Separate</span>
                     </button>
-                  } @else {
-                    <!-- Stem Export Buttons: Tight Voice and Music Only -->
-                    <div class="flex items-center bg-zinc-800/80 border border-zinc-700/60 rounded-xl p-0.5 text-xs">
-                      <button
-                        type="button"
-                        (click)="libraryService.exportStem(song, 'vocals')"
-                        class="min-h-[36px] px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors cursor-pointer"
-                        [title]="song.hasTrimmedGaps ? 'Download Tight Voice' : 'Download Voice'">
-                        {{ song.hasTrimmedGaps ? '⚡ Voice' : 'Voice' }}
-                      </button>
-                      <button
-                        type="button"
-                        (click)="libraryService.exportStem(song, 'instrumental')"
-                        class="min-h-[36px] px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors cursor-pointer"
-                        title="Download Music">
-                        🎸 Music
-                      </button>
-                    </div>
+                    <!-- Download Tight Vocal Button -->
+                    <button
+                      type="button"
+                      (click)="libraryService.exportStem(song, 'vocals')"
+                      class="min-h-[38px] px-3 py-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-700/80 border border-zinc-700/60 text-zinc-200 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                      [title]="song.hasTrimmedGaps ? 'Download Final Tight Vocal' : 'Download Vocal'">
+                      <svg class="h-3.5 w-3.5 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                      </svg>
+                      <span>{{ song.hasTrimmedGaps ? 'Tight Vocal' : 'Vocal' }}</span>
+                    </button>
                   }
 
                   <!-- Delete Song -->

@@ -134,21 +134,50 @@ export class LibraryService {
   }
 
   /**
-   * Loads all saved songs from IndexedDB sorted newest first.
+   * Loads all saved songs from IndexedDB sorted newest first,
+   * automatically deduplicating any duplicate entries.
    */
   async loadSongs(): Promise<SavedSong[]> {
     try {
       const db = await this.openDB();
-      const tx = db.transaction(this.storeName, 'readonly');
+      const tx = db.transaction(this.storeName, 'readwrite');
       const store = tx.objectStore(this.storeName);
 
       return new Promise<SavedSong[]>((resolve) => {
         const req = store.getAll();
         req.onsuccess = () => {
-          const list = (req.result as SavedSong[]) || [];
-          list.sort((a, b) => b.createdAt - a.createdAt);
-          this.songs.set(list);
-          resolve(list);
+          const rawList = (req.result as SavedSong[]) || [];
+          rawList.sort((a, b) => b.createdAt - a.createdAt);
+
+          // Deduplicate songs by (jobId or normalized title)
+          const seenKeys = new Set<string>();
+          const uniqueList: SavedSong[] = [];
+          const duplicateIdsToDelete: string[] = [];
+
+          for (const song of rawList) {
+            const cleanTitle = song.title.trim().toLowerCase();
+            const jobKey = song.jobId ? `job:${song.jobId}` : null;
+            const titleKey = `title:${cleanTitle}`;
+
+            if ((jobKey && seenKeys.has(jobKey)) || seenKeys.has(titleKey)) {
+              // Duplicate found! Queue deletion from database
+              duplicateIdsToDelete.push(song.id);
+            } else {
+              if (jobKey) seenKeys.add(jobKey);
+              seenKeys.add(titleKey);
+              uniqueList.push(song);
+            }
+          }
+
+          // Clean up duplicate records from database
+          if (duplicateIdsToDelete.length > 0) {
+            for (const dupId of duplicateIdsToDelete) {
+              try { store.delete(dupId); } catch {}
+            }
+          }
+
+          this.songs.set(uniqueList);
+          resolve(uniqueList);
         };
         req.onerror = () => resolve([]);
       });
@@ -159,29 +188,45 @@ export class LibraryService {
 
   /**
    * Saves separated audio tracks permanently into the device's PureStem Library.
+   * Guaranteed idempotent: will never save duplicates for the same separation or title.
    */
   async saveSeparation(
     result: SeparationResult,
     customTitle?: string,
     thumbnailUrl?: string
   ): Promise<SavedSong> {
-    const songId = `purestem-${Date.now()}`;
     const cleanTitle = (customTitle || result.sourceFilename).replace(/\.[^/.]+$/, '').trim();
+
+    // Deduplication check: if this separation job or title is already saved in the library, NEVER duplicate it!
+    const existing = this.findSavedSong(result.jobId, cleanTitle);
+    if (existing) {
+      if ((thumbnailUrl && !existing.thumbnailUrl) || (result.jobId && !existing.jobId)) {
+        existing.thumbnailUrl = existing.thumbnailUrl || thumbnailUrl;
+        existing.jobId = existing.jobId || result.jobId;
+        try {
+          const db = await this.openDB();
+          const tx = db.transaction(this.storeName, 'readwrite');
+          tx.objectStore(this.storeName).put(existing);
+        } catch {}
+      }
+      return existing;
+    }
+
+    const songId = `purestem-${Date.now()}`;
     const format = result.vocals.format;
 
-    // Keep ONLY the tight voice and music stems (avoid duplicate/untrimmed storage)
+    // Keep ONLY the final updated tight vocal audio (no music file stored)
     const primaryVocalsBlob = result.vocalsTrimmed ? result.vocalsTrimmed.blob : result.vocals.blob;
-    const vocalsFilename = `${songId}_vocals.${format}`;
-    const instrumentalFilename = `${songId}_instrumental.${format}`;
+    const vocalsFilename = `${songId}_tight_vocals.${format}`;
 
-    // Write audio blobs to OPFS (with IndexedDB fallback)
+    // Write ONLY the tight vocal audio blob to device storage
     await this.writeAudioFile(vocalsFilename, primaryVocalsBlob);
-    await this.writeAudioFile(instrumentalFilename, result.instrumental.blob);
 
-    const sizeBytes = primaryVocalsBlob.size + result.instrumental.blob.size;
+    const sizeBytes = primaryVocalsBlob.size;
 
     const savedSong: SavedSong = {
       id: songId,
+      jobId: result.jobId,
       title: cleanTitle,
       sourceType: result.sourceFilename.toLowerCase().includes('youtube') ? 'youtube' : 'file',
       thumbnailUrl,
@@ -192,8 +237,7 @@ export class LibraryService {
       format,
       createdAt: Date.now(),
       sizeBytes,
-      vocalsFilename,
-      instrumentalFilename
+      vocalsFilename
     };
 
     // Save record to IndexedDB
@@ -331,13 +375,13 @@ export class LibraryService {
   }
 
   /**
-   * Exports an individual stem from a saved library song to the user's Downloads.
+   * Exports the tight vocal audio track from a saved library song to the user's Downloads.
    */
-  async exportStem(song: SavedSong, stemType: 'vocals' | 'instrumental'): Promise<void> {
-    const filename = (stemType === 'instrumental')
+  async exportStem(song: SavedSong, stemType: 'vocals' | 'instrumental' = 'vocals'): Promise<void> {
+    const filename = (stemType === 'instrumental' && song.instrumentalFilename)
       ? song.instrumentalFilename
       : (song.vocalsTrimmedFilename || song.vocalsFilename);
-    const label = (stemType === 'instrumental') ? 'Music' : (song.hasTrimmedGaps ? 'Tight Voice' : 'Voice');
+    const label = song.hasTrimmedGaps ? 'Tight Voice' : 'Voice';
 
     const blob = await this.getAudioBlob(filename);
     if (!blob) {
@@ -411,11 +455,28 @@ export class LibraryService {
   }
 
   /**
-   * Checks if a title is already saved in the library.
+   * Finds an existing saved song matching either jobId or normalized title.
    */
-  isAlreadySaved(title: string): boolean {
-    const clean = title.replace(/\.[^/.]+$/, '').trim().toLowerCase();
-    return this.songs().some(s => s.title.toLowerCase() === clean);
+  findSavedSong(jobId?: string, title?: string): SavedSong | undefined {
+    const list = this.songs();
+    if (jobId) {
+      const byJob = list.find(s => s.jobId === jobId);
+      if (byJob) return byJob;
+    }
+    if (title) {
+      const clean = title.replace(/\.[^/.]+$/, '').trim().toLowerCase();
+      if (clean) {
+        return list.find(s => s.title.toLowerCase() === clean);
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Checks if a title or jobId is already saved in the library.
+   */
+  isAlreadySaved(titleOrJobId: string): boolean {
+    return !!this.findSavedSong(titleOrJobId, titleOrJobId);
   }
 
   // ==========================================
@@ -459,8 +520,8 @@ export class LibraryService {
     const song = this.activeSong();
     if (!song) return;
 
-    // Use tight voice (vocals) or music (instrumental)
-    const filename = (this.activeStem() === 'instrumental')
+    // Use tight voice (vocals)
+    const filename = (this.activeStem() === 'instrumental' && song.instrumentalFilename)
       ? song.instrumentalFilename
       : (song.vocalsTrimmedFilename || song.vocalsFilename);
 

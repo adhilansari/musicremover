@@ -620,12 +620,21 @@ def stream_track(
     elif track_type == "instrumental":
         file_path = job_dir / f"instrumental.{ext}"
         filename = f"{base_clean} — Instrumental.{ext}"
+    elif track_type == "original":
+        candidates = list(job_dir.glob("input.*"))
+        if candidates:
+            file_path = candidates[0]
+            orig_ext = file_path.suffix.lstrip(".").lower() or "wav"
+            media_type = "audio/mpeg" if orig_ext == "mp3" else f"audio/{orig_ext}"
+            filename = f"{base_clean} — Original.{orig_ext}"
+        else:
+            raise HTTPException(status_code=404, detail="Original unedited audio file not found")
     elif track_type == "zip":
         file_path = job_dir / "tracks.zip"
         filename = f"{base_clean} — Separated Stems.zip"
         media_type = "application/zip"
     else:
-        raise HTTPException(status_code=400, detail="Invalid track type. Choose 'vocals', 'vocals_trimmed', 'instrumental', or 'zip'.")
+        raise HTTPException(status_code=400, detail="Invalid track type. Choose 'vocals', 'vocals_trimmed', 'instrumental', 'original', or 'zip'.")
 
     if not file_path.exists():
         raise HTTPException(status_code=404, detail=f"File for {track_type} ({ext}) not found")

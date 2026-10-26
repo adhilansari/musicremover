@@ -51,7 +51,7 @@ describe('LibraryService', () => {
     expect(service.volume()).toBe(0.6);
   });
 
-  it('should save separation saving ONLY tight voice and music stems', async () => {
+  it('should save separation saving ONLY the final updated tight vocal audio (no music file)', async () => {
     const fakeVocalBlob = new Blob(['trimmed-vocal-audio'], { type: 'audio/wav' });
     const fakeMusicBlob = new Blob(['music-audio'], { type: 'audio/wav' });
 
@@ -100,11 +100,80 @@ describe('LibraryService', () => {
       // Expected DB reject in node env
     }
 
-    // Verify only 2 files were written (vocals with tight audio, and instrumental)
-    expect(writeSpy).toHaveBeenCalledTimes(2);
-    expect(writeSpy.mock.calls[0][0]).toContain('_vocals.wav');
+    // Verify ONLY 1 file was written (the final tight vocal audio, no music file)
+    expect(writeSpy).toHaveBeenCalledTimes(1);
+    expect(writeSpy.mock.calls[0][0]).toContain('_tight_vocals.wav');
     expect(writeSpy.mock.calls[0][1]).toBe(fakeVocalBlob); // tight voice blob used!
-    expect(writeSpy.mock.calls[1][0]).toContain('_instrumental.wav');
-    expect(writeSpy.mock.calls[1][1]).toBe(fakeMusicBlob); // music blob used!
+  });
+
+  it('should NEVER save duplicate files or entries when song is already saved', async () => {
+    // Seed existing song in memory signal
+    service.songs.set([{
+      id: 'purestem-existing-1',
+      jobId: 'job-repeat-999',
+      title: 'Amazing Song',
+      sourceType: 'youtube',
+      duration: 150,
+      format: 'wav',
+      createdAt: 1000,
+      sizeBytes: 1000,
+      vocalsFilename: 'v.wav',
+      instrumentalFilename: 'i.wav'
+    }]);
+
+    const fakeResult: SeparationResult = {
+      jobId: 'job-repeat-999',
+      engine: 'in-browser',
+      sourceFilename: 'Amazing Song.mp3',
+      duration: 150,
+      createdAt: Date.now(),
+      vocals: {
+        trackType: 'vocals',
+        title: 'Vocals',
+        blobUrl: 'blob:v',
+        blob: new Blob(['v']),
+        format: 'wav',
+        duration: 150
+      },
+      instrumental: {
+        trackType: 'instrumental',
+        title: 'Music',
+        blobUrl: 'blob:i',
+        blob: new Blob(['i']),
+        format: 'wav',
+        duration: 150
+      }
+    };
+
+    const writeSpy = vi.spyOn<any, any>(service, 'writeAudioFile');
+
+    // Attempt to save the same separation again (e.g. from clicking download)
+    const returnedSong = await service.saveSeparation(fakeResult, 'Amazing Song');
+
+    // Must return the existing song and NOT write new audio files
+    expect(returnedSong.id).toBe('purestem-existing-1');
+    expect(writeSpy).not.toHaveBeenCalled();
+    expect(service.songs().length).toBe(1);
+  });
+
+  it('should findSavedSong by jobId or normalized title', () => {
+    service.songs.set([{
+      id: 'song-abc',
+      jobId: 'job-abc',
+      title: 'Golden Hour (Remix)',
+      sourceType: 'file',
+      duration: 200,
+      format: 'mp3',
+      createdAt: 2000,
+      sizeBytes: 500,
+      vocalsFilename: 'v.mp3',
+      instrumentalFilename: 'i.mp3'
+    }]);
+
+    expect(service.findSavedSong('job-abc')).toBeDefined();
+    expect(service.findSavedSong(undefined, 'Golden Hour (Remix)')).toBeDefined();
+    expect(service.findSavedSong(undefined, 'golden hour (remix).mp3')).toBeDefined();
+    expect(service.isAlreadySaved('Golden Hour (Remix)')).toBe(true);
+    expect(service.isAlreadySaved('Different Song')).toBe(false);
   });
 });
