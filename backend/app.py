@@ -484,13 +484,25 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
         import yt_dlp
         out_template = str(job_dir / "input.%(ext)s")
         
-        # Check for cookies support (via environment variable or local file)
+        # Check for cookies support (via environment variable, Render secret file, or local file)
         cookie_path = None
         cookies_env = os.environ.get("YOUTUBE_COOKIES") or os.environ.get("COOKIES_TXT")
         if cookies_env and cookies_env.strip():
+            raw_text = cookies_env.strip()
+            # If base64 encoded, decode it
+            if raw_text.startswith("IyBOZXRzY2FwZQ"): # base64 for '# Netscape'
+                try:
+                    import base64
+                    raw_text = base64.b64decode(raw_text).decode("utf-8")
+                except Exception:
+                    pass
             cookie_file = job_dir / "yt_cookies.txt"
-            cookie_file.write_text(cookies_env.strip(), encoding="utf-8")
+            cookie_file.write_text(raw_text, encoding="utf-8")
             cookie_path = str(cookie_file)
+        elif Path("/etc/secrets/cookies.txt").exists():
+            cookie_path = "/etc/secrets/cookies.txt"
+        elif Path("/etc/secrets/yt_cookies.txt").exists():
+            cookie_path = "/etc/secrets/yt_cookies.txt"
         elif (Path(__file__).parent / "cookies.txt").exists():
             cookie_path = str(Path(__file__).parent / "cookies.txt")
         elif (Path.cwd() / "cookies.txt").exists():
