@@ -1,0 +1,379 @@
+import { Injectable, signal, inject } from '@angular/core';
+import {
+  ProcessingEngineType,
+  ProcessingStatus,
+  OutputFormat,
+  SeparationResult,
+  EngineHealth,
+  AudioTrackResult
+} from '../models/audio.models';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class AudioEngineService {
+  private readonly backendApiUrl = 'http://127.0.0.1:8000';
+  private worker: Worker | null = null;
+  private pollIntervalId: number | null = null;
+
+  readonly activeEngine = signal<ProcessingEngineType>('local-ai');
+  readonly backendHealth = signal<EngineHealth>({
+    status: 'offline',
+    engineName: 'Checking engine...',
+    isAvailable: false
+  });
+
+  readonly processingStatus = signal<ProcessingStatus>('idle');
+  readonly progressPercentage = signal<number>(0);
+  readonly currentStage = signal<string>('');
+  readonly errorMessage = signal<string | null>(null);
+  readonly activeJobId = signal<string | null>(null);
+
+  constructor() {
+    this.checkBackendHealth();
+  }
+
+  async checkBackendHealth(): Promise<boolean> {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 2000);
+      const res = await fetch(`${this.backendApiUrl}/api/health`, { signal: controller.signal });
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        const data = await res.json();
+        this.backendHealth.set({
+          status: 'ready',
+          engineName: data.engine || 'HTDemucs Transformer',
+          device: data.device,
+          torchVersion: data.torch_version,
+          isAvailable: true
+        });
+        return true;
+      }
+    } catch {
+      // Backend not running or unreachable
+    }
+
+    this.backendHealth.set({
+      status: 'offline',
+      engineName: 'In-Browser DSP Audio Engine',
+      isAvailable: false
+    });
+
+    // Fallback active engine to in-browser if backend is offline
+    if (this.activeEngine() === 'local-ai') {
+      this.activeEngine.set('in-browser');
+    }
+    return false;
+  }
+
+  setEngine(engine: ProcessingEngineType): void {
+    this.activeEngine.set(engine);
+  }
+
+  async separateAudio(file: File, format: OutputFormat = 'wav'): Promise<SeparationResult> {
+    this.errorMessage.set(null);
+    this.processingStatus.set('validating');
+    this.progressPercentage.set(5);
+    this.currentStage.set('Validating Audio Stream');
+
+    const engineToUse = this.activeEngine();
+
+    if (engineToUse === 'local-ai') {
+      return this.separateWithBackend(file, format);
+    } else {
+      return this.separateWithBrowserWorker(file, format);
+    }
+  }
+
+  async separateYouTube(url: string, format: OutputFormat = 'wav'): Promise<SeparationResult> {
+    this.errorMessage.set(null);
+    this.processingStatus.set('validating');
+    this.progressPercentage.set(5);
+    this.currentStage.set('Connecting to YouTube Audio Stream');
+
+    const res = await fetch(`${this.backendApiUrl}/api/jobs/youtube`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, format })
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: 'Failed to initialize YouTube separation' }));
+      throw new Error(err.detail || 'Could not process YouTube link.');
+    }
+
+    const { job_id } = await res.json();
+    this.activeJobId.set(job_id);
+    this.processingStatus.set('processing');
+
+    return this.pollJobCompletion(job_id, format, 'YouTube Song');
+  }
+
+  private async separateWithBackend(file: File, format: OutputFormat): Promise<SeparationResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    this.processingStatus.set('loading-model');
+    this.currentStage.set('Initializing AI Music Engine');
+    this.progressPercentage.set(10);
+
+    const uploadRes = await fetch(`${this.backendApiUrl}/api/jobs`, {
+      method: 'POST',
+      body: formData
+    });
+
+    if (!uploadRes.ok) {
+      const err = await uploadRes.json().catch(() => ({ detail: 'Failed to upload audio' }));
+      throw new Error(err.detail || 'Audio processing server rejected the request.');
+    }
+
+    const { job_id } = await uploadRes.json();
+    this.activeJobId.set(job_id);
+    this.processingStatus.set('processing');
+
+    return this.pollJobCompletion(job_id, format, file.name);
+  }
+
+  private pollJobCompletion(job_id: string, format: OutputFormat, fallbackName: string): Promise<SeparationResult> {
+    return new Promise((resolve, reject) => {
+      const startTime = Date.now();
+
+      this.pollIntervalId = window.setInterval(async () => {
+        try {
+          const statusRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}`);
+          if (!statusRes.ok) {
+            throw new Error('Lost connection to processing task.');
+          }
+
+          const job = await statusRes.json();
+          this.progressPercentage.set(job.progress || 0);
+          this.currentStage.set(job.stage || 'Processing');
+
+          if (job.status === 'completed') {
+            this.clearPolling();
+            this.currentStage.set('Downloading Pristine Stems');
+
+            // Fetch vocals blob
+            const vocalsRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}/stream/vocals?format=${format}`);
+            const vocalsBlob = await vocalsRes.blob();
+
+            // Fetch instrumental blob
+            const instRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}/stream/instrumental?format=${format}`);
+            const instBlob = await instRes.blob();
+
+            // Fetch zip blob if available
+            let zipBlob: Blob | undefined;
+            try {
+              const zipRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}/stream/zip`);
+              if (zipRes.ok) {
+                zipBlob = await zipRes.blob();
+              }
+            } catch {}
+
+            const vocalsUrl = URL.createObjectURL(vocalsBlob);
+            const instUrl = URL.createObjectURL(instBlob);
+            const zipUrl = zipBlob ? URL.createObjectURL(zipBlob) : undefined;
+
+            const durationSec = job.duration || (Date.now() - startTime) / 1000;
+            const displayName = job.filename || fallbackName;
+
+            const result: SeparationResult = {
+              jobId: job_id,
+              engine: 'local-ai',
+              sourceFilename: displayName,
+              duration: durationSec,
+              vocals: {
+                trackType: 'vocals',
+                title: `${this.stripExtension(displayName)} — Vocals`,
+                blobUrl: vocalsUrl,
+                blob: vocalsBlob,
+                format,
+                duration: durationSec
+              },
+              instrumental: {
+                trackType: 'instrumental',
+                title: `${this.stripExtension(displayName)} — Instrumental`,
+                blobUrl: instUrl,
+                blob: instBlob,
+                format,
+                duration: durationSec
+              },
+              zipBlobUrl: zipUrl,
+              zipBlob,
+              createdAt: Date.now()
+            };
+
+            this.processingStatus.set('completed');
+            resolve(result);
+          } else if (job.status === 'failed') {
+            this.clearPolling();
+            this.processingStatus.set('failed');
+            this.errorMessage.set(job.error || 'Separation failed');
+            reject(new Error(job.error || 'Audio separation failed.'));
+          } else if (job.status === 'cancelled') {
+            this.clearPolling();
+            this.processingStatus.set('cancelled');
+            reject(new Error('Job was cancelled.'));
+          }
+        } catch (err) {
+          this.clearPolling();
+          this.processingStatus.set('failed');
+          const msg = err instanceof Error ? err.message : 'Separation error occurred';
+          this.errorMessage.set(msg);
+          reject(err);
+        }
+      }, 700);
+    });
+  }
+
+  private async separateWithBrowserWorker(file: File, format: OutputFormat): Promise<SeparationResult> {
+    this.processingStatus.set('loading-model');
+    this.currentStage.set('Decoding Audio Buffer with Web Audio');
+    this.progressPercentage.set(10);
+
+    // Decode audio in browser
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new AudioCtx();
+    const arrayBuffer = await file.arrayBuffer();
+
+    let audioBuffer: AudioBuffer;
+    try {
+      audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+    } catch {
+      await ctx.close();
+      throw new Error('Browser was unable to decode this audio format. Please try WAV or MP3.');
+    }
+
+    const duration = audioBuffer.duration;
+    const sampleRate = audioBuffer.sampleRate;
+    const leftChannel = audioBuffer.getChannelData(0);
+    const rightChannel = audioBuffer.numberOfChannels > 1 ? audioBuffer.getChannelData(1) : leftChannel;
+
+    await ctx.close();
+
+    this.processingStatus.set('processing');
+    this.currentStage.set('Initializing Web Worker DSP');
+
+    return new Promise((resolve, reject) => {
+      try {
+        this.worker = new Worker(new URL('../workers/audio-separator.worker', import.meta.url), {
+          type: 'module'
+        });
+
+        this.worker.onmessage = (event: MessageEvent) => {
+          const data = event.data;
+          if (!data) return;
+
+          if (data.type === 'progress') {
+            this.progressPercentage.set(data.progress);
+            this.currentStage.set(data.stage);
+          } else if (data.type === 'completed') {
+            const vocalsBlob = new Blob([data.vocalsWav], { type: 'audio/wav' });
+            const instBlob = new Blob([data.instrumentalWav], { type: 'audio/wav' });
+
+            const vocalsUrl = URL.createObjectURL(vocalsBlob);
+            const instUrl = URL.createObjectURL(instBlob);
+
+            const result: SeparationResult = {
+              jobId: `browser-${Date.now()}`,
+              engine: 'in-browser',
+              sourceFilename: file.name,
+              duration: duration,
+              vocals: {
+                trackType: 'vocals',
+                title: `${this.stripExtension(file.name)} — Vocals`,
+                blobUrl: vocalsUrl,
+                blob: vocalsBlob,
+                format: 'wav',
+                duration
+              },
+              instrumental: {
+                trackType: 'instrumental',
+                title: `${this.stripExtension(file.name)} — Instrumental`,
+                blobUrl: instUrl,
+                blob: instBlob,
+                format: 'wav',
+                duration
+              },
+              createdAt: Date.now()
+            };
+
+            this.terminateWorker();
+            this.processingStatus.set('completed');
+            resolve(result);
+          } else if (data.type === 'cancelled') {
+            this.terminateWorker();
+            this.processingStatus.set('cancelled');
+            reject(new Error('Processing cancelled.'));
+          } else if (data.type === 'error') {
+            this.terminateWorker();
+            this.processingStatus.set('failed');
+            this.errorMessage.set(data.error);
+            reject(new Error(data.error));
+          }
+        };
+
+        this.worker.onerror = (err) => {
+          this.terminateWorker();
+          this.processingStatus.set('failed');
+          this.errorMessage.set(err.message || 'Worker processing error');
+          reject(err);
+        };
+
+        // Post audio channel arrays to worker
+        this.worker.postMessage({
+          action: 'separate',
+          leftChannel,
+          rightChannel,
+          sampleRate
+        });
+
+      } catch (err) {
+        this.terminateWorker();
+        this.processingStatus.set('failed');
+        reject(err);
+      }
+    });
+  }
+
+  async cancelCurrentJob(): Promise<void> {
+    this.clearPolling();
+
+    const jobId = this.activeJobId();
+    if (jobId && this.activeEngine() === 'local-ai') {
+      try {
+        await fetch(`${this.backendApiUrl}/api/jobs/${jobId}`, { method: 'DELETE' });
+      } catch {}
+    }
+
+    if (this.worker) {
+      this.worker.postMessage({ action: 'cancel' });
+      this.terminateWorker();
+    }
+
+    this.activeJobId.set(null);
+    this.processingStatus.set('cancelled');
+    this.currentStage.set('Processing Cancelled');
+  }
+
+  private clearPolling(): void {
+    if (this.pollIntervalId !== null) {
+      clearInterval(this.pollIntervalId);
+      this.pollIntervalId = null;
+    }
+  }
+
+  private terminateWorker(): void {
+    if (this.worker) {
+      this.worker.terminate();
+      this.worker = null;
+    }
+  }
+
+  private stripExtension(filename: string): string {
+    const idx = filename.lastIndexOf('.');
+    return idx !== -1 ? filename.substring(0, idx) : filename;
+  }
+}

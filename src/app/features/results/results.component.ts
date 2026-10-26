@@ -1,0 +1,359 @@
+import { Component, inject, viewChild, ElementRef, AfterViewInit } from '@angular/core';
+import { SessionService } from '../../services/session.service';
+import { AudioPlayerService } from '../../services/audio-player.service';
+import { DownloadService } from '../../services/download.service';
+import { SourceValidationService } from '../../services/source-validation.service';
+
+@Component({
+  selector: 'app-results',
+  template: `
+    @if (sessionService.separationResult(); as result) {
+      <div class="w-full max-w-5xl mx-auto space-y-8 animate-fade-in py-4">
+        
+        <!-- Results Header -->
+        <div class="text-center space-y-2">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-semibold">
+            <svg class="h-3.5 w-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Separation Complete
+          </span>
+          <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white">
+            Your Stems are Ready
+          </h2>
+          <p class="text-xs sm:text-sm text-zinc-400">
+            Source: <strong class="text-zinc-200">{{ result.sourceFilename }}</strong> • 
+            Engine: <span class="text-violet-400 font-medium">{{ result.engine === 'local-ai' ? 'HTDemucs Transformer' : 'In-Browser DSP' }}</span>
+          </p>
+        </div>
+
+        <!-- Hidden Native Audio Elements for Web Audio API binding -->
+        <audio #vocalsAudio [src]="result.vocals.blobUrl" preload="metadata"></audio>
+        <audio #instrumentalAudio [src]="result.instrumental.blobUrl" preload="metadata"></audio>
+
+        <!-- Stems Grid (Side by side on desktop, stacked on mobile) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          
+          <!-- CARD 1: Vocals Stem -->
+          <div class="rounded-3xl bg-zinc-900/80 border border-violet-500/30 p-6 sm:p-7 shadow-xl backdrop-blur-xl space-y-6 relative overflow-hidden group">
+            
+            <div class="flex items-start justify-between gap-4">
+              <div class="flex items-center gap-3.5">
+                <div class="h-12 w-12 rounded-2xl bg-violet-600/20 text-violet-400 border border-violet-500/40 flex items-center justify-center shrink-0 shadow-lg shadow-violet-600/10">
+                  <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" y1="19" x2="12" y2="22"/>
+                  </svg>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="font-bold text-white text-base font-display">Isolated Vocals</h3>
+                    <span class="px-2 py-0.5 rounded-full bg-violet-500/20 text-[10px] font-semibold text-violet-300 uppercase">
+                      {{ result.vocals.format }}
+                    </span>
+                  </div>
+                  <p class="text-xs text-zinc-400">Pure singing & spoken content</p>
+                </div>
+              </div>
+
+              <!-- Mini Status Indicator -->
+              @if (playerService.currentlyPlaying() === 'vocals') {
+                <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-500/20 text-violet-300 text-xs font-medium animate-pulse">
+                  <span class="h-1.5 w-1.5 rounded-full bg-violet-400"></span>
+                  Playing
+                </span>
+              }
+            </div>
+
+            <!-- Interactive Player Controls -->
+            <div class="space-y-3 bg-zinc-950/60 p-4 rounded-2xl border border-zinc-800/80">
+              
+              <!-- Play / Pause & Time Bar -->
+              <div class="flex items-center gap-3">
+                <button
+                  type="button"
+                  (click)="playerService.togglePlay('vocals')"
+                  class="h-11 w-11 rounded-xl bg-violet-600 hover:bg-violet-500 text-white flex items-center justify-center shrink-0 transition-transform active:scale-95 shadow-md shadow-violet-600/20"
+                  [attr.aria-label]="playerService.currentlyPlaying() === 'vocals' ? 'Pause Vocals' : 'Play Vocals'">
+                  @if (playerService.currentlyPlaying() === 'vocals') {
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+                      <rect x="6" y="4" width="4" height="16" rx="1"/>
+                      <rect x="14" y="4" width="4" height="16" rx="1"/>
+                    </svg>
+                  } @else {
+                    <svg class="h-5 w-5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+                      <polygon points="5 3 19 12 5 21 5 3"/>
+                    </svg>
+                  }
+                </button>
+
+                <!-- Seek Slider with Time Display -->
+                <div class="flex-1 space-y-1">
+                  <input
+                    type="range"
+                    min="0"
+                    [max]="playerService.vocalsDuration() || result.duration"
+                    [value]="playerService.vocalsCurrentTime()"
+                    (input)="onSeek('vocals', $event)"
+                    class="w-full"
+                    aria-label="Vocals track seek bar" />
+                  
+                  <div class="flex justify-between text-[11px] font-mono text-zinc-400 px-0.5">
+                    <span>{{ validator.formatDuration(playerService.vocalsCurrentTime()) }}</span>
+                    <span>{{ validator.formatDuration(playerService.vocalsDuration() || result.duration) }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Volume Control -->
+              <div class="flex items-center gap-2 pt-2 border-t border-zinc-800/60 text-zinc-400 text-xs">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                </svg>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  [value]="playerService.vocalsVolume()"
+                  (input)="onVolumeChange('vocals', $event)"
+                  class="w-24 sm:w-32"
+                  aria-label="Vocals volume" />
+                <span class="text-[10px] font-mono text-zinc-400">
+                  {{ Math.round(playerService.vocalsVolume() * 100) }}%
+                </span>
+              </div>
+
+            </div>
+
+            <!-- Single Track Download Button -->
+            <button
+              type="button"
+              (click)="downloadVocals()"
+              class="w-full py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border border-zinc-700 hover:border-violet-500/50">
+              <svg class="h-4 w-4 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>Download Vocals ({{ result.vocals.format.toUpperCase() }})</span>
+            </button>
+
+          </div>
+
+          <!-- CARD 2: Instrumental Stem -->
+          <div class="rounded-3xl bg-zinc-900/80 border border-indigo-500/30 p-6 sm:p-7 shadow-xl backdrop-blur-xl space-y-6 relative overflow-hidden group">
+            
+            <div class="flex items-start justify-between gap-4">
+              <div class="flex items-center gap-3.5">
+                <div class="h-12 w-12 rounded-2xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/40 flex items-center justify-center shrink-0 shadow-lg shadow-indigo-600/10">
+                  <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 18V5l12-2v13"/>
+                    <circle cx="6" cy="18" r="3"/>
+                    <circle cx="18" cy="16" r="3"/>
+                  </svg>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h3 class="font-bold text-white text-base font-display">Instrumental</h3>
+                    <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-[10px] font-semibold text-indigo-300 uppercase">
+                      {{ result.instrumental.format }}
+                    </span>
+                  </div>
+                  <p class="text-xs text-zinc-400">Accompaniment without vocals</p>
+                </div>
+              </div>
+
+              <!-- Mini Status Indicator -->
+              @if (playerService.currentlyPlaying() === 'instrumental') {
+                <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-medium animate-pulse">
+                  <span class="h-1.5 w-1.5 rounded-full bg-indigo-400"></span>
+                  Playing
+                </span>
+              }
+            </div>
+
+            <!-- Interactive Player Controls -->
+            <div class="space-y-3 bg-zinc-950/60 p-4 rounded-2xl border border-zinc-800/80">
+              
+              <!-- Play / Pause & Time Bar -->
+              <div class="flex items-center gap-3">
+                <button
+                  type="button"
+                  (click)="playerService.togglePlay('instrumental')"
+                  class="h-11 w-11 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center shrink-0 transition-transform active:scale-95 shadow-md shadow-indigo-600/20"
+                  [attr.aria-label]="playerService.currentlyPlaying() === 'instrumental' ? 'Pause Instrumental' : 'Play Instrumental'">
+                  @if (playerService.currentlyPlaying() === 'instrumental') {
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+                      <rect x="6" y="4" width="4" height="16" rx="1"/>
+                      <rect x="14" y="4" width="4" height="16" rx="1"/>
+                    </svg>
+                  } @else {
+                    <svg class="h-5 w-5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+                      <polygon points="5 3 19 12 5 21 5 3"/>
+                    </svg>
+                  }
+                </button>
+
+                <!-- Seek Slider with Time Display -->
+                <div class="flex-1 space-y-1">
+                  <input
+                    type="range"
+                    min="0"
+                    [max]="playerService.instrumentalDuration() || result.duration"
+                    [value]="playerService.instrumentalCurrentTime()"
+                    (input)="onSeek('instrumental', $event)"
+                    class="w-full"
+                    aria-label="Instrumental track seek bar" />
+                  
+                  <div class="flex justify-between text-[11px] font-mono text-zinc-400 px-0.5">
+                    <span>{{ validator.formatDuration(playerService.instrumentalCurrentTime()) }}</span>
+                    <span>{{ validator.formatDuration(playerService.instrumentalDuration() || result.duration) }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Volume Control -->
+              <div class="flex items-center gap-2 pt-2 border-t border-zinc-800/60 text-zinc-400 text-xs">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                </svg>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  [value]="playerService.instrumentalVolume()"
+                  (input)="onVolumeChange('instrumental', $event)"
+                  class="w-24 sm:w-32"
+                  aria-label="Instrumental volume" />
+                <span class="text-[10px] font-mono text-zinc-400">
+                  {{ Math.round(playerService.instrumentalVolume() * 100) }}%
+                </span>
+              </div>
+
+            </div>
+
+            <!-- Single Track Download Button -->
+            <button
+              type="button"
+              (click)="downloadInstrumental()"
+              class="w-full py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border border-zinc-700 hover:border-indigo-500/50">
+              <svg class="h-4 w-4 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>Download Instrumental ({{ result.instrumental.format.toUpperCase() }})</span>
+            </button>
+
+          </div>
+
+        </div>
+
+        <!-- Master Actions Bar -->
+        <div class="rounded-3xl bg-zinc-900/60 border border-zinc-800/80 p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+          
+          <!-- Download Both as ZIP Button -->
+          <button
+            type="button"
+            (click)="downloadBothZip()"
+            class="w-full sm:w-auto py-3.5 px-6 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 font-bold text-white text-xs sm:text-sm shadow-lg shadow-violet-600/25 flex items-center justify-center gap-2 transition-all active:scale-95">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+              <line x1="12" y1="22.08" x2="12" y2="12"/>
+            </svg>
+            <span>Download Both Tracks (.ZIP)</span>
+          </button>
+
+          <!-- Clean Session & New Song Buttons -->
+          <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+            <button
+              type="button"
+              (click)="clearSession()"
+              class="w-full sm:w-auto py-3.5 px-5 rounded-xl border border-red-500/30 hover:bg-red-500/10 text-red-300 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2">
+              <svg class="h-4 w-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 6h18"/>
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+              </svg>
+              <span>Clear Session</span>
+            </button>
+          </div>
+
+        </div>
+
+      </div>
+    }
+  `
+})
+export class ResultsComponent implements AfterViewInit {
+  readonly sessionService = inject(SessionService);
+  readonly playerService = inject(AudioPlayerService);
+  readonly downloadService = inject(DownloadService);
+  readonly validator = inject(SourceValidationService);
+
+  readonly vocalsAudioRef = viewChild<ElementRef<HTMLAudioElement>>('vocalsAudio');
+  readonly instrumentalAudioRef = viewChild<ElementRef<HTMLAudioElement>>('instrumentalAudio');
+
+  readonly Math = Math;
+
+  ngAfterViewInit(): void {
+    const vAudio = this.vocalsAudioRef()?.nativeElement;
+    const iAudio = this.instrumentalAudioRef()?.nativeElement;
+
+    if (vAudio) {
+      this.playerService.registerPlayer('vocals', vAudio);
+    }
+    if (iAudio) {
+      this.playerService.registerPlayer('instrumental', iAudio);
+    }
+  }
+
+  onSeek(type: 'vocals' | 'instrumental', e: Event): void {
+    const val = parseFloat((e.target as HTMLInputElement).value);
+    this.playerService.seek(type, val);
+  }
+
+  onVolumeChange(type: 'vocals' | 'instrumental', e: Event): void {
+    const val = parseFloat((e.target as HTMLInputElement).value);
+    this.playerService.setVolume(type, val);
+  }
+
+  private getBaseFilename(): string {
+    const original = this.sessionService.separationResult()?.sourceFilename || 'purestem';
+    const idx = original.lastIndexOf('.');
+    return idx !== -1 ? original.substring(0, idx) : original;
+  }
+
+  downloadVocals(): void {
+    const res = this.sessionService.separationResult();
+    if (!res) return;
+    const filename = `${this.getBaseFilename()}-vocals.${res.vocals.format}`;
+    this.downloadService.downloadBlob(res.vocals.blob, filename);
+  }
+
+  downloadInstrumental(): void {
+    const res = this.sessionService.separationResult();
+    if (!res) return;
+    const filename = `${this.getBaseFilename()}-instrumental.${res.instrumental.format}`;
+    this.downloadService.downloadBlob(res.instrumental.blob, filename);
+  }
+
+  async downloadBothZip(): Promise<void> {
+    const res = this.sessionService.separationResult();
+    if (!res) return;
+    await this.downloadService.downloadZip(
+      res.vocals,
+      res.instrumental,
+      this.getBaseFilename(),
+      res.zipBlob
+    );
+  }
+
+  clearSession(): void {
+    this.sessionService.clearSession();
+  }
+}

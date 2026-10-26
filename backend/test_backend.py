@@ -1,0 +1,101 @@
+"""
+Unit and integration tests for PureStem FastAPI Backend using Python unittest.
+Verifies health check, audio validation, Demucs stem separation, file downloads, and zero-persistence cleanup.
+"""
+
+import io
+import time
+import unittest
+import math
+import wave
+import struct
+from pathlib import Path
+from fastapi.testclient import TestClient
+from backend.app import app, TEMP_BASE_DIR
+
+client = TestClient(app)
+
+def generate_mock_wav(duration_seconds: float = 1.0, sample_rate: int = 44100) -> io.BytesIO:
+    """Generates a small valid stereo 16-bit PCM WAV in memory."""
+    buf = io.BytesIO()
+    with wave.open(buf, 'wb') as wav:
+        wav.setnchannels(2)
+        wav.setsampwidth(2)
+        wav.setframerate(sample_rate)
+        
+        num_frames = int(duration_seconds * sample_rate)
+        for i in range(num_frames):
+            val = int(32767 * 0.4 * math.sin(2 * math.pi * 440 * i / sample_rate))
+            wav.writeframes(struct.pack('<hh', val, val))
+            
+    buf.seek(0)
+    return buf
+
+class TestBackend(unittest.TestCase):
+
+    def test_health_endpoint(self):
+        res = client.get("/api/health")
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["status"], "ready")
+        self.assertIn("engine", data)
+        self.assertIn("privacy", data)
+
+    def test_reject_unsupported_format(self):
+        fake_file = io.BytesIO(b"fake image data")
+        res = client.post("/api/jobs", files={"file": ("photo.jpg", fake_file, "image/jpeg")})
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("Unsupported format", res.json()["detail"])
+
+    def test_separation_workflow_and_cleanup(self):
+        wav_buf = generate_mock_wav(duration_seconds=1.0)
+        
+        # 1. Submit job
+        res = client.post("/api/jobs", files={"file": ("synth_test.wav", wav_buf, "audio/wav")})
+        self.assertEqual(res.status_code, 200)
+        job_id = res.json()["job_id"]
+        self.assertIsNotNone(job_id)
+
+        # 2. Poll until finished (or timeout)
+        max_wait = 30
+        start = time.time()
+        completed = False
+        
+        while time.time() - start < max_wait:
+            status_res = client.get(f"/api/jobs/{job_id}")
+            self.assertEqual(status_res.status_code, 200)
+            job_data = status_res.json()
+            if job_data["status"] == "completed":
+                completed = True
+                break
+            elif job_data["status"] == "failed":
+                self.fail(f"Job failed: {job_data.get('error')}")
+            time.sleep(0.5)
+
+        self.assertTrue(completed, "Audio separation did not complete within timeout")
+
+        # 3. Stream / Download tracks
+        vocals_res = client.get(f"/api/jobs/{job_id}/stream/vocals?format=wav")
+        self.assertEqual(vocals_res.status_code, 200)
+        self.assertEqual(vocals_res.headers["content-type"], "audio/wav")
+        self.assertGreater(len(vocals_res.content), 1000)
+        self.assertIn("no-store", vocals_res.headers["cache-control"])
+
+        inst_res = client.get(f"/api/jobs/{job_id}/stream/instrumental?format=wav")
+        self.assertEqual(inst_res.status_code, 200)
+        self.assertEqual(inst_res.headers["content-type"], "audio/wav")
+
+        zip_res = client.get(f"/api/jobs/{job_id}/stream/zip")
+        self.assertEqual(zip_res.status_code, 200)
+        self.assertEqual(zip_res.headers["content-type"], "application/zip")
+
+        # 4. Cleanup & Purge
+        del_res = client.delete(f"/api/jobs/{job_id}")
+        self.assertEqual(del_res.status_code, 200)
+
+        # Verify files are completely purged from disk
+        job_dir = TEMP_BASE_DIR / job_id
+        self.assertFalse(job_dir.exists(), f"Temporary directory {job_dir} was not purged!")
+
+if __name__ == "__main__":
+    unittest.main()

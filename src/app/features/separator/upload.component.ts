@@ -1,0 +1,464 @@
+import { Component, inject, signal, ElementRef, viewChild } from '@angular/core';
+import { SessionService } from '../../services/session.service';
+import { SourceValidationService } from '../../services/source-validation.service';
+import { AudioEngineService } from '../../services/audio-engine.service';
+import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.models';
+
+@Component({
+  selector: 'app-upload',
+  template: `
+    <div class="w-full max-w-2xl mx-auto space-y-8 animate-fade-in">
+      
+      <!-- Hero Banner -->
+      <div class="text-center space-y-3">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/10 border border-violet-500/20 text-violet-300 text-xs font-medium">
+          <svg class="h-3.5 w-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          No account • No cloud retention • Direct device download
+        </div>
+        <h1 class="font-display text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white leading-tight">
+          Separate Vocals.<br />
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-violet-400 via-indigo-300 to-purple-400">
+            Keep the Music.
+          </span>
+        </h1>
+        <p class="text-sm sm:text-base text-zinc-400 max-w-lg mx-auto">
+          State-of-the-art AI source separation. Remove vocals, extract instrumental stems, and download directly to your device.
+        </p>
+      </div>
+
+      <!-- Main Workspace Card -->
+      <div class="relative rounded-3xl bg-zinc-900/70 border border-zinc-800/80 p-5 sm:p-7 shadow-2xl backdrop-blur-xl space-y-6">
+        
+        <!-- Source Tab Selector -->
+        <div class="flex p-1 bg-zinc-950/80 border border-zinc-800/80 rounded-xl text-xs font-semibold">
+          <button
+            type="button"
+            (click)="activeTab.set('upload')"
+            class="flex-1 py-2 rounded-lg flex items-center justify-center gap-2 transition-all"
+            [class]="activeTab() === 'upload' ? 'bg-zinc-800 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-200'">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            Direct Audio Upload
+          </button>
+          <button
+            type="button"
+            (click)="activeTab.set('youtube')"
+            class="flex-1 py-2 rounded-lg flex items-center justify-center gap-2 transition-all"
+            [class]="activeTab() === 'youtube' ? 'bg-zinc-800 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-200'">
+            <svg class="h-4 w-4 text-red-400" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+            </svg>
+            YouTube Link
+          </button>
+        </div>
+
+        <!-- TAB 1: Direct File Upload Area -->
+        @if (activeTab() === 'upload') {
+          @if (!sessionService.currentSource() || sessionService.currentSource()?.sourceType !== 'file') {
+            <!-- Drag and Drop Box -->
+            <div
+              (dragover)="onDragOver($event)"
+              (dragleave)="onDragLeave($event)"
+              (drop)="onDrop($event)"
+              (click)="triggerFileInput()"
+              class="group relative flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-8 sm:p-12 text-center cursor-pointer transition-all duration-200"
+              [class]="isDragging() ? 'border-violet-500 bg-violet-500/10' : 'border-zinc-700/70 hover:border-violet-500/60 bg-zinc-950/40 hover:bg-zinc-950/70'">
+              
+              <input
+                #fileInput
+                type="file"
+                (change)="onFileSelected($event)"
+                accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.opus"
+                class="hidden" />
+
+              <div class="h-16 w-16 mb-4 rounded-2xl bg-gradient-to-tr from-violet-600/20 to-indigo-500/20 flex items-center justify-center border border-violet-500/30 group-hover:scale-110 transition-transform">
+                <svg class="h-8 w-8 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 18V5l12-2v13" />
+                  <circle cx="6" cy="18" r="3" />
+                  <circle cx="18" cy="16" r="3" />
+                </svg>
+              </div>
+
+              <h3 class="text-base font-semibold text-white group-hover:text-violet-200 transition-colors">
+                Drop your song here or <span class="text-violet-400 underline underline-offset-4">browse files</span>
+              </h3>
+              <p class="text-xs text-zinc-400 mt-1 max-w-sm">
+                Supports MP3, WAV, FLAC, M4A, AAC, OGG up to 150MB. Processed with zero cloud storage.
+              </p>
+
+              <div class="mt-4 flex flex-wrap justify-center gap-1.5 text-[10px] text-zinc-400">
+                <span class="px-2 py-0.5 rounded-full bg-zinc-800/80 border border-zinc-700/60">Lossless WAV</span>
+                <span class="px-2 py-0.5 rounded-full bg-zinc-800/80 border border-zinc-700/60">MP3 320k</span>
+                <span class="px-2 py-0.5 rounded-full bg-zinc-800/80 border border-zinc-700/60">FLAC</span>
+                <span class="px-2 py-0.5 rounded-full bg-zinc-800/80 border border-zinc-700/60">M4A</span>
+              </div>
+            </div>
+          } @else {
+            <!-- Selected File Card -->
+            <div class="rounded-2xl bg-zinc-950/70 border border-violet-500/30 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div class="flex items-center gap-3.5">
+                <div class="h-12 w-12 rounded-xl bg-violet-600/20 text-violet-400 border border-violet-500/30 flex items-center justify-center shrink-0">
+                  <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 18V5l12-2v13" />
+                    <circle cx="6" cy="18" r="3" />
+                    <circle cx="18" cy="16" r="3" />
+                  </svg>
+                </div>
+                <div class="overflow-hidden">
+                  <h4 class="text-sm font-semibold text-white truncate max-w-xs sm:max-w-md" [title]="sessionService.currentSource()?.metadata?.name">
+                    {{ sessionService.currentSource()?.metadata?.name }}
+                  </h4>
+                  <div class="flex items-center gap-2 mt-0.5 text-xs text-zinc-400">
+                    <span>{{ sessionService.currentSource()?.metadata?.formattedSize }}</span>
+                    @if (sessionService.currentSource()?.metadata?.formattedDuration) {
+                      <span>•</span>
+                      <span>{{ sessionService.currentSource()?.metadata?.formattedDuration }}</span>
+                    }
+                    <span class="px-1.5 py-0.2 bg-zinc-800 text-[10px] rounded text-zinc-300">
+                      {{ getFileExtension(sessionService.currentSource()?.metadata?.name || '') }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Actions: Replace / Remove -->
+              <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                <button
+                  type="button"
+                  (click)="triggerFileInput()"
+                  class="px-3 py-1.5 text-xs text-zinc-300 hover:text-white bg-zinc-800/80 hover:bg-zinc-800 rounded-lg transition-colors">
+                  Replace
+                </button>
+                <button
+                  type="button"
+                  (click)="removeSource()"
+                  class="p-1.5 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                  title="Remove file">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                </button>
+              </div>
+
+              <input
+                #fileInput
+                type="file"
+                (change)="onFileSelected($event)"
+                accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.opus"
+                class="hidden" />
+            </div>
+          }
+        }
+
+        <!-- TAB 2: YouTube URL Input Area -->
+        @if (activeTab() === 'youtube') {
+          <div class="space-y-4">
+            <div class="flex gap-2">
+              <div class="relative flex-1">
+                <input
+                  type="url"
+                  [value]="youtubeInputUrl()"
+                  (input)="onYouTubeInput($event)"
+                  placeholder="Paste YouTube or Shorts URL (e.g. https://www.youtube.com/watch?v=...)"
+                  class="w-full rounded-xl bg-zinc-950/80 border border-zinc-700/80 px-4 py-3 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500" />
+              </div>
+              <button
+                type="button"
+                (click)="fetchYouTubeInfo()"
+                [disabled]="isFetchingYt() || !youtubeInputUrl().trim()"
+                class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-white font-medium text-xs sm:text-sm transition-colors shrink-0">
+                {{ isFetchingYt() ? 'Checking...' : 'Inspect' }}
+              </button>
+            </div>
+
+            <!-- YouTube Video Metadata Preview Card -->
+            @if (youtubeMetadata()) {
+              <div class="rounded-2xl bg-zinc-950/70 border border-zinc-800 p-4 space-y-3">
+                <div class="flex items-start gap-3">
+                  <img
+                    [src]="youtubeMetadata()!.thumbnailUrl"
+                    alt="YouTube Thumbnail"
+                    class="h-16 w-24 object-cover rounded-lg border border-zinc-800 shrink-0" />
+                  <div class="overflow-hidden">
+                    <h4 class="text-sm font-semibold text-white truncate">{{ youtubeMetadata()!.title }}</h4>
+                    <p class="text-xs text-zinc-400 mt-0.5">{{ youtubeMetadata()!.authorName }}</p>
+                    <span class="inline-block mt-1 text-[10px] text-zinc-400">ID: {{ youtubeMetadata()!.videoId }}</span>
+                  </div>
+                </div>
+
+                <!-- Legal / Authorized Extraction Disclosure (Section 3.B & 12) -->
+                <div class="rounded-xl bg-violet-500/10 border border-violet-500/20 p-3.5 text-xs text-violet-300/90 space-y-2">
+                  <div class="flex items-center gap-1.5 font-semibold text-violet-200">
+                    <svg class="h-4 w-4 shrink-0 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="5 3 19 12 5 21 5 3"/>
+                    </svg>
+                    Ready for AI Separation
+                  </div>
+                  <p class="leading-relaxed text-zinc-300">
+                    PureStem will stream this track, convert it to 44.1kHz audio, and run the HTDemucs AI model to isolate vocals and instrumental stems.
+                  </p>
+                  
+                  <button
+                    type="button"
+                    (click)="separateYouTubeSource()"
+                    [disabled]="sessionService.isProcessing()"
+                    class="w-full mt-2 py-3 px-5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 font-bold text-xs sm:text-sm text-white shadow-lg shadow-violet-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <circle cx="12" cy="12" r="3" />
+                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                    </svg>
+                    <span>Separate This YouTube Music</span>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Configuration Bar: Format & Engine -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-zinc-800/80 text-xs">
+          
+          <!-- Output Format Selection -->
+          <div class="space-y-1.5">
+            <label class="block font-medium text-zinc-300">Export Audio Format</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="sessionService.setSelectedFormat('wav')"
+                class="py-2 px-3 rounded-lg border text-center transition-all font-medium"
+                [class]="sessionService.selectedFormat() === 'wav' ? 'bg-violet-600/20 border-violet-500 text-violet-300 font-semibold' : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-zinc-200'">
+                Lossless WAV (PCM)
+              </button>
+              <button
+                type="button"
+                (click)="sessionService.setSelectedFormat('mp3')"
+                class="py-2 px-3 rounded-lg border text-center transition-all font-medium"
+                [class]="sessionService.selectedFormat() === 'mp3' ? 'bg-violet-600/20 border-violet-500 text-violet-300 font-semibold' : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-zinc-200'">
+                MP3 (320 kbps)
+              </button>
+            </div>
+          </div>
+
+          <!-- Engine Mode Selection -->
+          <div class="space-y-1.5">
+            <label class="block font-medium text-zinc-300">Processing Engine</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="selectEngine('local-ai')"
+                class="py-2 px-3 rounded-lg border text-center transition-all font-medium flex items-center justify-center gap-1.5"
+                [class]="engineService.activeEngine() === 'local-ai' ? 'bg-violet-600/20 border-violet-500 text-violet-300 font-semibold' : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-zinc-200'">
+                <span class="h-1.5 w-1.5 rounded-full" [class]="engineService.backendHealth().isAvailable ? 'bg-emerald-400' : 'bg-zinc-500'"></span>
+                Demucs AI
+              </button>
+              <button
+                type="button"
+                (click)="selectEngine('in-browser')"
+                class="py-2 px-3 rounded-lg border text-center transition-all font-medium flex items-center justify-center gap-1.5"
+                [class]="engineService.activeEngine() === 'in-browser' ? 'bg-violet-600/20 border-violet-500 text-violet-300 font-semibold' : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-zinc-200'">
+                <span class="h-1.5 w-1.5 rounded-full bg-blue-400"></span>
+                In-Browser DSP
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Validation or Session Error Banner -->
+        @if (validationError() || sessionService.sessionError()) {
+          <div class="rounded-xl bg-red-500/10 border border-red-500/30 p-3.5 text-xs text-red-300 flex items-center gap-2.5">
+            <svg class="h-4 w-4 shrink-0 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <span>{{ validationError() || sessionService.sessionError() }}</span>
+          </div>
+        }
+
+        <!-- Primary Separate Action Button -->
+        <button
+          type="button"
+          (click)="onStartSeparation()"
+          [disabled]="!hasValidSource() || sessionService.isProcessing()"
+          class="w-full py-4 px-6 rounded-2xl font-bold text-sm sm:text-base text-white transition-all duration-200 shadow-xl flex items-center justify-center gap-2.5"
+          [class]="hasValidSource() && !sessionService.isProcessing() ? 'bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 shadow-violet-600/25 active:scale-[0.99] cursor-pointer' : 'bg-zinc-800/80 text-zinc-500 border border-zinc-800 cursor-not-allowed'">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <span>Separate Music</span>
+        </button>
+
+      </div>
+
+    </div>
+  `
+})
+export class UploadComponent {
+  readonly sessionService = inject(SessionService);
+  readonly validator = inject(SourceValidationService);
+  readonly engineService = inject(AudioEngineService);
+
+  readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
+
+  readonly activeTab = signal<'upload' | 'youtube'>('upload');
+  readonly isDragging = signal<boolean>(false);
+  readonly validationError = signal<string | null>(null);
+
+  // YouTube source state
+  readonly youtubeInputUrl = signal<string>('');
+  readonly isFetchingYt = signal<boolean>(false);
+  readonly youtubeMetadata = signal<YouTubeMetadata | null>(null);
+
+  triggerFileInput(): void {
+    this.fileInput().nativeElement.click();
+  }
+
+  hasValidAudioFile(): boolean {
+    const source = this.sessionService.currentSource();
+    return !!(source && source.file && source.sourceType === 'file');
+  }
+
+  hasValidSource(): boolean {
+    if (this.activeTab() === 'upload') {
+      return this.hasValidAudioFile();
+    }
+    return !!(this.youtubeMetadata() || this.youtubeInputUrl().trim().length > 10);
+  }
+
+  onDragOver(e: DragEvent): void {
+    e.preventDefault();
+    e.stopPropagation();
+    this.isDragging.set(true);
+  }
+
+  onDragLeave(e: DragEvent): void {
+    e.preventDefault();
+    e.stopPropagation();
+    this.isDragging.set(false);
+  }
+
+  onDrop(e: DragEvent): void {
+    e.preventDefault();
+    e.stopPropagation();
+    this.isDragging.set(false);
+    if (e.dataTransfer && e.dataTransfer.files.length > 0) {
+      this.handleFile(e.dataTransfer.files[0]);
+    }
+  }
+
+  onFileSelected(e: Event): void {
+    const target = e.target as HTMLInputElement;
+    if (target.files && target.files.length > 0) {
+      this.handleFile(target.files[0]);
+    }
+  }
+
+  async handleFile(file: File): Promise<void> {
+    this.validationError.set(null);
+    const validation = this.validator.validateAudioFile(file);
+
+    if (!validation.isValid) {
+      this.validationError.set(validation.error || 'Invalid audio file.');
+      return;
+    }
+
+    const metadata = await this.validator.extractFileMetadata(file);
+
+    const source: AudioSource = {
+      id: `file-${Date.now()}`,
+      sourceType: 'file',
+      file,
+      metadata
+    };
+
+    this.sessionService.setAudioSource(source);
+  }
+
+  removeSource(): void {
+    this.sessionService.setAudioSource(null);
+    this.validationError.set(null);
+  }
+
+  onYouTubeInput(e: Event): void {
+    const val = (e.target as HTMLInputElement).value;
+    this.youtubeInputUrl.set(val);
+  }
+
+  async fetchYouTubeInfo(): Promise<void> {
+    const url = this.youtubeInputUrl().trim();
+    this.validationError.set(null);
+
+    const check = this.validator.validateYouTubeUrl(url);
+    if (!check.isValid || !check.videoId) {
+      this.validationError.set(check.error || 'Invalid YouTube URL');
+      return;
+    }
+
+    this.isFetchingYt.set(true);
+    try {
+      const meta = await this.validator.fetchYouTubeMetadata(url, check.videoId);
+      this.youtubeMetadata.set(meta);
+    } catch {
+      this.validationError.set('Could not fetch YouTube video information.');
+    } finally {
+      this.isFetchingYt.set(false);
+    }
+  }
+
+  selectEngine(engine: 'local-ai' | 'in-browser'): void {
+    if (engine === 'local-ai' && !this.engineService.backendHealth().isAvailable) {
+      alert('Local HTDemucs service is not reachable on http://127.0.0.1:8000. Start the Python service with "python backend/app.py" or use In-Browser DSP mode.');
+      return;
+    }
+    this.engineService.setEngine(engine);
+  }
+
+  separateYouTubeSource(): void {
+    const url = this.youtubeInputUrl().trim();
+    if (!url) {
+      this.validationError.set('Please enter a YouTube URL.');
+      return;
+    }
+    const check = this.validator.validateYouTubeUrl(url);
+    if (!check.isValid) {
+      this.validationError.set(check.error || 'Invalid YouTube URL');
+      return;
+    }
+
+    const meta = this.youtubeMetadata();
+    const source: AudioSource = {
+      id: `yt-${Date.now()}`,
+      sourceType: 'youtube',
+      youtubeUrl: url,
+      metadata: {
+        name: meta?.title || 'YouTube Track',
+        size: 0,
+        type: 'audio/youtube',
+        formattedSize: 'Online Stream'
+      }
+    };
+
+    this.validationError.set(null);
+    this.sessionService.setAudioSource(source);
+    this.sessionService.startSeparation();
+  }
+
+  onStartSeparation(): void {
+    this.validationError.set(null);
+    if (this.activeTab() === 'youtube') {
+      this.separateYouTubeSource();
+    } else {
+      this.sessionService.startSeparation();
+    }
+  }
+
+  getFileExtension(name: string): string {
+    const parts = name.split('.');
+    return parts.length > 1 ? parts[parts.length - 1].toUpperCase() : 'AUDIO';
+  }
+}

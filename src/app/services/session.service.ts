@@ -1,0 +1,132 @@
+import { Injectable, signal, inject } from '@angular/core';
+import {
+  AudioSource,
+  SeparationResult,
+  OutputFormat,
+  ProcessingStatus
+} from '../models/audio.models';
+import { AudioEngineService } from './audio-engine.service';
+import { AudioPlayerService } from './audio-player.service';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class SessionService {
+  private readonly audioEngine = inject(AudioEngineService);
+  private readonly audioPlayer = inject(AudioPlayerService);
+
+  // Active Session State
+  readonly currentSource = signal<AudioSource | null>(null);
+  readonly selectedFormat = signal<OutputFormat>('wav');
+  readonly separationResult = signal<SeparationResult | null>(null);
+  readonly isProcessing = signal<boolean>(false);
+  readonly sessionError = signal<string | null>(null);
+
+  constructor() {
+    // Register beforeunload handler to trigger cleanup if user navigates away or refreshes
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', () => {
+        this.clearSession(true);
+      });
+    }
+  }
+
+  setAudioSource(source: AudioSource | null): void {
+    this.sessionError.set(null);
+    this.currentSource.set(source);
+  }
+
+  setSelectedFormat(format: OutputFormat): void {
+    this.selectedFormat.set(format);
+  }
+
+  async startSeparation(): Promise<void> {
+    const source = this.currentSource();
+    if (!source) {
+      this.sessionError.set('Please select an audio file or enter a YouTube link first.');
+      return;
+    }
+
+    if (source.sourceType === 'file' && !source.file) {
+      this.sessionError.set('Please select or upload a valid audio file.');
+      return;
+    }
+
+    if (source.sourceType === 'youtube' && !source.youtubeUrl) {
+      this.sessionError.set('Please enter a valid YouTube link.');
+      return;
+    }
+
+    this.isProcessing.set(true);
+    this.sessionError.set(null);
+
+    try {
+      let result: SeparationResult;
+      if (source.sourceType === 'youtube' && source.youtubeUrl) {
+        result = await this.audioEngine.separateYouTube(source.youtubeUrl, this.selectedFormat());
+      } else {
+        result = await this.audioEngine.separateAudio(source.file!, this.selectedFormat());
+      }
+      this.separationResult.set(result);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Separation failed';
+      this.sessionError.set(message);
+    } finally {
+      this.isProcessing.set(false);
+    }
+  }
+
+  async cancelProcessing(): Promise<void> {
+    await this.audioEngine.cancelCurrentJob();
+    this.isProcessing.set(false);
+  }
+
+  /**
+   * Complete Session Purge:
+   * 1. Stops audio playback
+   * 2. Cancels any running jobs / workers
+   * 3. Releases all generated audio buffers & revokes all Blob URLs
+   * 4. Closes Web Audio contexts
+   * 5. Instructs backend to purge transient directory
+   * 6. Clears all component signals
+   */
+  async clearSession(isUnloading: boolean = false): Promise<void> {
+    // 1. Stop audio playback and release contexts
+    this.audioPlayer.releaseAll();
+
+    // 2. Cancel active job if currently processing
+    if (this.isProcessing()) {
+      await this.audioEngine.cancelCurrentJob();
+    }
+
+    // 3. Revoke Blob URLs
+    const currentResult = this.separationResult();
+    if (currentResult) {
+      if (currentResult.vocals?.blobUrl) {
+        URL.revokeObjectURL(currentResult.vocals.blobUrl);
+      }
+      if (currentResult.instrumental?.blobUrl) {
+        URL.revokeObjectURL(currentResult.instrumental.blobUrl);
+      }
+      if (currentResult.zipBlobUrl) {
+        URL.revokeObjectURL(currentResult.zipBlobUrl);
+      }
+      // Request backend cleanup if was processed on server
+      if (currentResult.engine === 'local-ai' && currentResult.jobId && !isUnloading) {
+        fetch(`http://127.0.0.1:8000/api/jobs/${currentResult.jobId}`, {
+          method: 'DELETE',
+          keepalive: true
+        }).catch(() => {});
+      }
+    }
+
+    // 4. Reset Signals to clean initial state
+    this.separationResult.set(null);
+    this.currentSource.set(null);
+    this.isProcessing.set(false);
+    this.sessionError.set(null);
+    this.audioEngine.processingStatus.set('idle');
+    this.audioEngine.progressPercentage.set(0);
+    this.audioEngine.currentStage.set('');
+  }
+}

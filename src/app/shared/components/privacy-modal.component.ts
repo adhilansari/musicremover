@@ -1,0 +1,86 @@
+import { Component, input, output } from '@angular/core';
+
+@Component({
+  selector: 'app-privacy-modal',
+  template: `
+    @if (isOpen()) {
+      <div 
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="privacy-modal-title">
+        
+        <div class="relative w-full max-w-xl rounded-2xl bg-zinc-900 border border-zinc-800 p-6 sm:p-8 shadow-2xl space-y-6 text-zinc-300 max-h-[90vh] overflow-y-auto">
+          
+          <!-- Close button -->
+          <button 
+            type="button"
+            (click)="close.emit()"
+            class="absolute top-5 right-5 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors focus:outline-none focus:ring-2 focus:ring-violet-500"
+            aria-label="Close dialog">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+
+          <!-- Header -->
+          <div class="flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <div>
+              <h3 id="privacy-modal-title" class="text-lg font-bold text-white font-display">Privacy-First Architecture</h3>
+              <p class="text-xs text-zinc-400">PureStem is built from the ground up to respect your audio privacy.</p>
+            </div>
+          </div>
+
+          <!-- Body -->
+          <div class="space-y-4 text-xs sm:text-sm text-zinc-300 leading-relaxed">
+            <div class="rounded-xl bg-zinc-950/60 p-4 border border-zinc-800/80 space-y-2">
+              <h4 class="font-semibold text-white flex items-center gap-2">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                In-Browser Processing Mode
+              </h4>
+              <p class="text-zinc-400">
+                When using browser-based DSP mode, your audio never leaves your computer or phone. Processing runs 100% inside client-side Web Workers in RAM.
+              </p>
+            </div>
+
+            <div class="rounded-xl bg-zinc-950/60 p-4 border border-zinc-800/80 space-y-2">
+              <h4 class="font-semibold text-white flex items-center gap-2">
+                <span class="h-1.5 w-1.5 rounded-full bg-violet-400"></span>
+                AI Processing Service Mode
+              </h4>
+              <p class="text-zinc-400">
+                When using the local or self-hosted HTDemucs AI service, audio files are temporarily stored in a private transient directory. They are never saved to databases or cloud buckets. Files are immediately deleted upon session clearance, cancellation, or via an automated 10-minute expiry daemon.
+              </p>
+            </div>
+
+            <div class="space-y-2">
+              <h4 class="font-semibold text-white">What we DO NOT do:</h4>
+              <ul class="list-disc list-inside space-y-1 text-zinc-400 pl-1">
+                <li>No account registration, passwords, or emails</li>
+                <li>No user tracking, advertising cookies, or analytics</li>
+                <li>No persistent storage of converted tracks or original audio</li>
+                <li>No indexing of music in any public or private library</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Action -->
+          <div class="pt-2">
+            <button
+              type="button"
+              (click)="close.emit()"
+              class="w-full py-2.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 font-semibold text-white text-xs sm:text-sm transition-all shadow-md shadow-violet-600/20">
+              Got it, keep my audio private
+            </button>
+          </div>
+
+        </div>
+      </div>
+    }
+  `
+})
+export class PrivacyModalComponent {
+  readonly isOpen = input<boolean>(false);
+  readonly close = output<void>();
+}

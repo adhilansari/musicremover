@@ -1,0 +1,70 @@
+export type ProcessingEngineType = 'local-ai' | 'in-browser';
+
+export type ProcessingStatus =
+  | 'idle'
+  | 'validating'
+  | 'loading-model'
+  | 'processing'
+  | 'completed'
+  | 'failed'
+  | 'cancelled';
+
+export type OutputFormat = 'wav' | 'mp3';
+
+export interface AudioMetadata {
+  name: string;
+  size: number;
+  type: string;
+  duration?: number;
+  sampleRate?: number;
+  channels?: number;
+  formattedSize: string;
+  formattedDuration?: string;
+}
+
+export interface AudioSource {
+  id: string;
+  sourceType: 'file' | 'youtube';
+  file?: File;
+  metadata: AudioMetadata;
+  youtubeUrl?: string;
+  youtubeMetadata?: YouTubeMetadata;
+}
+
+export interface YouTubeMetadata {
+  videoId: string;
+  title: string;
+  authorName: string;
+  thumbnailUrl: string;
+  isAuthorizedForExtraction: boolean;
+  statusMessage: string;
+}
+
+export interface AudioTrackResult {
+  trackType: 'vocals' | 'instrumental';
+  title: string;
+  blobUrl: string;
+  blob: Blob;
+  format: OutputFormat;
+  duration: number;
+}
+
+export interface SeparationResult {
+  jobId: string;
+  engine: ProcessingEngineType;
+  sourceFilename: string;
+  duration: number;
+  vocals: AudioTrackResult;
+  instrumental: AudioTrackResult;
+  zipBlobUrl?: string;
+  zipBlob?: Blob;
+  createdAt: number;
+}
+
+export interface EngineHealth {
+  status: 'ready' | 'offline' | 'error';
+  engineName: string;
+  device?: string;
+  torchVersion?: string;
+  isAvailable: boolean;
+}

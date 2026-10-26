@@ -1,0 +1,100 @@
+import { Component, input, output } from '@angular/core';
+
+@Component({
+  selector: 'app-how-it-works-modal',
+  template: `
+    @if (isOpen()) {
+      <div 
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="how-it-works-title">
+        
+        <div class="relative w-full max-w-xl rounded-2xl bg-zinc-900 border border-zinc-800 p-6 sm:p-8 shadow-2xl space-y-6 text-zinc-300 max-h-[90vh] overflow-y-auto">
+          
+          <!-- Close button -->
+          <button 
+            type="button"
+            (click)="close.emit()"
+            class="absolute top-5 right-5 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors focus:outline-none focus:ring-2 focus:ring-violet-500"
+            aria-label="Close dialog">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+
+          <!-- Header -->
+          <div class="flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/10 text-violet-400 border border-violet-500/20">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+            </div>
+            <div>
+              <h3 id="how-it-works-title" class="text-lg font-bold text-white font-display">How PureStem Works</h3>
+              <p class="text-xs text-zinc-400">Deep learning audio stem separation made simple.</p>
+            </div>
+          </div>
+
+          <!-- Steps -->
+          <div class="space-y-4 text-xs sm:text-sm text-zinc-300">
+            <div class="flex gap-3">
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-600/30 text-violet-300 font-bold text-xs">1</span>
+              <div>
+                <h4 class="font-semibold text-white">Audio Ingestion & Preprocessing</h4>
+                <p class="text-zinc-400 mt-0.5 leading-relaxed">
+                  Your audio file is decoded into multi-channel floating-point PCM audio buffers. Sample rates and channels are normalized to 44.1kHz stereo.
+                </p>
+              </div>
+            </div>
+
+            <div class="flex gap-3">
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-600/30 text-violet-300 font-bold text-xs">2</span>
+              <div>
+                <h4 class="font-semibold text-white">Hybrid Transformer Separation (HTDemucs)</h4>
+                <p class="text-zinc-400 mt-0.5 leading-relaxed">
+                  The AI model splits audio into time-frequency spectrogram representations and uses self-attention layers to identify vocal resonances, formant patterns, and accompaniment stems (drums, bass, guitars, synths).
+                </p>
+              </div>
+            </div>
+
+            <div class="flex gap-3">
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-600/30 text-violet-300 font-bold text-xs">3</span>
+              <div>
+                <h4 class="font-semibold text-white">Stem Synthesis</h4>
+                <p class="text-zinc-400 mt-0.5 leading-relaxed">
+                  Vocals are isolated directly. The Instrumental stem is reconstructed by summing all non-vocal layers, ensuring no instrument frequency is artificially attenuated.
+                </p>
+              </div>
+            </div>
+
+            <div class="flex gap-3">
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-600/30 text-violet-300 font-bold text-xs">4</span>
+              <div>
+                <h4 class="font-semibold text-white">Dual Player & Direct Download</h4>
+                <p class="text-zinc-400 mt-0.5 leading-relaxed">
+                  Preview both tracks independently with real-time waveform visualization, and download lossless WAV, 320kbps MP3, or a combined ZIP archive.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action -->
+          <div class="pt-2">
+            <button
+              type="button"
+              (click)="close.emit()"
+              class="w-full py-2.5 px-4 rounded-xl bg-violet-600 hover:bg-violet-500 font-semibold text-white text-xs sm:text-sm transition-all shadow-md shadow-violet-600/20">
+              Back to PureStem
+            </button>
+          </div>
+
+        </div>
+      </div>
+    }
+  `
+})
+export class HowItWorksModalComponent {
+  readonly isOpen = input<boolean>(false);
+  readonly close = output<void>();
+}
