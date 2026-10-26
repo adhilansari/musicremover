@@ -2,7 +2,7 @@ FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1 \
     DEBIAN_FRONTEND=noninteractive \
-    PORT=7860 \
+    PORT=8000 \
     HOST=0.0.0.0 \
     TORCH_HOME=/app/cache/torch
 
@@ -28,6 +28,6 @@ RUN useradd -m -u 1000 appuser && \
     chown -R appuser:appuser /app /tmp/purestem_jobs
 USER appuser
 
-EXPOSE 7860
+EXPOSE 8000
 
-CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT:-7860}"]
+CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000}"]

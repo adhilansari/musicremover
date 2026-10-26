@@ -277,14 +277,15 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
         # Add batch dimension
         audio_tensor = wav.unsqueeze(0).to(_model_device)
 
-        # Apply model
+        # Apply model with memory-efficient 7-second segment chunking
         with torch.no_grad():
             sources = demucs.apply.apply_model(
                 model,
                 audio_tensor,
                 device=_model_device,
                 progress=False,
-                shifts=0
+                shifts=0,
+                segment=7
             )
 
         # Normalize back
