@@ -14,6 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     git \
     curl \
+    nodejs \
     && rm -rf /var/lib/apt/lists/*
 
 # Install PyTorch CPU first to keep image lean

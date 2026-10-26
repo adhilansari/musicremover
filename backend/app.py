@@ -484,17 +484,29 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
         import yt_dlp
         out_template = str(job_dir / "input.%(ext)s")
         
-        # Configure multiple player clients (android/ios/mweb) to bypass YouTube SABR/403 bot blocks
+        # Check for cookies support (via environment variable or local file)
+        cookie_path = None
+        cookies_env = os.environ.get("YOUTUBE_COOKIES") or os.environ.get("COOKIES_TXT")
+        if cookies_env and cookies_env.strip():
+            cookie_file = job_dir / "yt_cookies.txt"
+            cookie_file.write_text(cookies_env.strip(), encoding="utf-8")
+            cookie_path = str(cookie_file)
+        elif (Path(__file__).parent / "cookies.txt").exists():
+            cookie_path = str(Path(__file__).parent / "cookies.txt")
+        elif (Path.cwd() / "cookies.txt").exists():
+            cookie_path = str(Path.cwd() / "cookies.txt")
+
+        # Configure multiple player clients (tv_embedded/ios/mweb/android) to bypass YouTube SABR/403 bot blocks
         ydl_opts = {
             'format': 'bestaudio/best[ext=m4a]/best',
             'outtmpl': out_template,
             'extractor_args': {
                 'youtube': {
-                    'player_client': ['android', 'ios', 'mweb', 'web']
+                    'player_client': ['tv_embedded', 'ios', 'mweb', 'android']
                 }
             },
             'http_headers': {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
                 'Accept-Language': 'en-US,en;q=0.9',
             },
             'postprocessors': [{
@@ -504,18 +516,34 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
             'quiet': True,
             'no_warnings': True,
         }
+        if cookie_path:
+            ydl_opts['cookiefile'] = cookie_path
 
         raw_title = user_title or 'YouTube Song'
-        try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(youtube_url, download=True)
-                raw_title = info.get('title') or raw_title
-        except Exception as yt_err:
-            # Fallback retry with mweb/ios client if android gave error
-            ydl_opts['extractor_args']['youtube']['player_client'] = ['ios', 'mweb']
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(youtube_url, download=True)
-                raw_title = info.get('title') or raw_title
+        clients_to_try = [
+            ['tv_embedded', 'ios', 'mweb'],
+            ['ios'],
+            ['tv'],
+            ['android'],
+            ['web']
+        ]
+        extraction_success = False
+        last_error = None
+
+        for client_group in clients_to_try:
+            try:
+                ydl_opts['extractor_args']['youtube']['player_client'] = client_group
+                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                    info = ydl.extract_info(youtube_url, download=True)
+                    raw_title = info.get('title') or raw_title
+                    extraction_success = True
+                    break
+            except Exception as yt_err:
+                last_error = yt_err
+                continue
+
+        if not extraction_success and last_error:
+            raise last_error
 
         clean_title = clean_and_sanitize_filename(raw_title)
 
@@ -539,8 +567,8 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
 
     except Exception as e:
         err_msg = str(e)
-        if "403" in err_msg or "Forbidden" in err_msg:
-            friendly_err = "YouTube temporarily blocked stream extraction (HTTP 403 Forbidden). Please upload your audio file directly in the 'Direct Audio Upload' tab."
+        if "403" in err_msg or "Forbidden" in err_msg or "bot" in err_msg.lower() or "sign in" in err_msg.lower():
+            friendly_err = "YouTube blocked cloud datacenter extraction (Bot verification required). To separate this song, please upload the audio file directly in 'Direct Audio Upload', or add YOUTUBE_COOKIES to your Render Environment."
         else:
             friendly_err = f"YouTube processing failed: {err_msg}"
 
