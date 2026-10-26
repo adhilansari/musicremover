@@ -197,12 +197,41 @@ import { LibraryService } from '../../services/library.service';
                 </div>
               </div>
 
-              <!-- Volume Control -->
+              <!-- Native Volume Controls -->
               <div class="flex items-center gap-2 pt-2 border-t border-zinc-800/60 text-zinc-400 text-xs">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-                </svg>
+                <!-- Mute toggle -->
+                <button
+                  type="button"
+                  (click)="toggleMute('vocals')"
+                  class="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
+                  [attr.aria-label]="playerService.vocalsVolume() === 0 ? 'Unmute Vocals' : 'Mute Vocals'">
+                  @if (playerService.vocalsVolume() === 0) {
+                    <svg class="h-4 w-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                      <line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+                    </svg>
+                  } @else if (playerService.vocalsVolume() <= 0.45) {
+                    <svg class="h-4 w-4 text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    </svg>
+                  } @else {
+                    <svg class="h-4 w-4 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    </svg>
+                  }
+                </button>
+
+                <!-- Step down -->
+                <button
+                  type="button"
+                  (click)="volumeDown('vocals')"
+                  class="h-5 w-5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold flex items-center justify-center transition-colors text-xs"
+                  title="Volume Down">
+                  -
+                </button>
+
                 <input
                   type="range"
                   min="0"
@@ -210,9 +239,19 @@ import { LibraryService } from '../../services/library.service';
                   step="0.05"
                   [value]="playerService.vocalsVolume()"
                   (input)="onVolumeChange('vocals', $event)"
-                  class="w-24 sm:w-32"
+                  class="w-20 sm:w-28 cursor-pointer"
                   aria-label="Vocals volume" />
-                <span class="text-[10px] font-mono text-zinc-400">
+
+                <!-- Step up -->
+                <button
+                  type="button"
+                  (click)="volumeUp('vocals')"
+                  class="h-5 w-5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold flex items-center justify-center transition-colors text-xs"
+                  title="Volume Up">
+                  +
+                </button>
+
+                <span class="text-[10px] font-mono text-zinc-400 min-w-8">
                   {{ Math.round(playerService.vocalsVolume() * 100) }}%
                 </span>
               </div>
@@ -321,12 +360,41 @@ import { LibraryService } from '../../services/library.service';
                 </div>
               </div>
 
-              <!-- Volume Control -->
+              <!-- Native Volume Controls -->
               <div class="flex items-center gap-2 pt-2 border-t border-zinc-800/60 text-zinc-400 text-xs">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-                </svg>
+                <!-- Mute toggle -->
+                <button
+                  type="button"
+                  (click)="toggleMute('instrumental')"
+                  class="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
+                  [attr.aria-label]="playerService.instrumentalVolume() === 0 ? 'Unmute Instrumental' : 'Mute Instrumental'">
+                  @if (playerService.instrumentalVolume() === 0) {
+                    <svg class="h-4 w-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                      <line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+                    </svg>
+                  } @else if (playerService.instrumentalVolume() <= 0.45) {
+                    <svg class="h-4 w-4 text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    </svg>
+                  } @else {
+                    <svg class="h-4 w-4 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    </svg>
+                  }
+                </button>
+
+                <!-- Step down -->
+                <button
+                  type="button"
+                  (click)="volumeDown('instrumental')"
+                  class="h-5 w-5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold flex items-center justify-center transition-colors text-xs"
+                  title="Volume Down">
+                  -
+                </button>
+
                 <input
                   type="range"
                   min="0"
@@ -334,9 +402,19 @@ import { LibraryService } from '../../services/library.service';
                   step="0.05"
                   [value]="playerService.instrumentalVolume()"
                   (input)="onVolumeChange('instrumental', $event)"
-                  class="w-24 sm:w-32"
+                  class="w-20 sm:w-28 cursor-pointer"
                   aria-label="Instrumental volume" />
-                <span class="text-[10px] font-mono text-zinc-400">
+
+                <!-- Step up -->
+                <button
+                  type="button"
+                  (click)="volumeUp('instrumental')"
+                  class="h-5 w-5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold flex items-center justify-center transition-colors text-xs"
+                  title="Volume Up">
+                  +
+                </button>
+
+                <span class="text-[10px] font-mono text-zinc-400 min-w-8">
                   {{ Math.round(playerService.instrumentalVolume() * 100) }}%
                 </span>
               </div>
@@ -496,6 +574,41 @@ export class ResultsComponent implements AfterViewInit {
   onVolumeChange(type: 'vocals' | 'instrumental', e: Event): void {
     const val = parseFloat((e.target as HTMLInputElement).value);
     this.playerService.setVolume(type, val);
+  }
+
+  private prevVocalsVol = 1;
+  private prevInstVol = 1;
+
+  toggleMute(type: 'vocals' | 'instrumental'): void {
+    if (type === 'vocals') {
+      const current = this.playerService.vocalsVolume();
+      if (current === 0) {
+        this.playerService.setVolume('vocals', this.prevVocalsVol || 0.8);
+      } else {
+        this.prevVocalsVol = current;
+        this.playerService.setVolume('vocals', 0);
+      }
+    } else {
+      const current = this.playerService.instrumentalVolume();
+      if (current === 0) {
+        this.playerService.setVolume('instrumental', this.prevInstVol || 0.8);
+      } else {
+        this.prevInstVol = current;
+        this.playerService.setVolume('instrumental', 0);
+      }
+    }
+  }
+
+  volumeUp(type: 'vocals' | 'instrumental'): void {
+    const cur = type === 'vocals' ? this.playerService.vocalsVolume() : this.playerService.instrumentalVolume();
+    const next = Math.min(1, Math.round((cur + 0.1) * 100) / 100);
+    this.playerService.setVolume(type, next);
+  }
+
+  volumeDown(type: 'vocals' | 'instrumental'): void {
+    const cur = type === 'vocals' ? this.playerService.vocalsVolume() : this.playerService.instrumentalVolume();
+    const next = Math.max(0, Math.round((cur - 0.1) * 100) / 100);
+    this.playerService.setVolume(type, next);
   }
 
   private async handleSuccessfulDownload(filename: string): Promise<void> {

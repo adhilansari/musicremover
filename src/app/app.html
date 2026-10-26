@@ -29,7 +29,7 @@
     
     @if (activeTab() === 'library') {
       <!-- Persistent Device Library Screen -->
-      <app-library></app-library>
+      <app-library (openSeparator)="setTab('separator')"></app-library>
     } @else {
       @if (sessionService.separationResult()) {
         <!-- Results & Stems Player Screen -->

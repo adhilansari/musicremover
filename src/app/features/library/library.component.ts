@@ -1,14 +1,23 @@
-import { Component, inject, signal, computed, ElementRef, viewChild, OnDestroy } from '@angular/core';
+import { Component, inject, signal, computed, ElementRef, viewChild, OnDestroy, output } from '@angular/core';
 import { LibraryService } from '../../services/library.service';
-import { SavedSong } from '../../models/audio.models';
+import { SavedSong, AudioSource } from '../../models/audio.models';
 import { SourceValidationService } from '../../services/source-validation.service';
 import { AudioPlayerService } from '../../services/audio-player.service';
+import { SessionService } from '../../services/session.service';
 
 @Component({
   selector: 'app-library',
   template: `
     <div class="w-full max-w-4xl mx-auto space-y-8 animate-fade-in py-4">
       
+      <!-- Hidden Native File Input for importing from device storage -->
+      <input
+        #deviceFileInput
+        type="file"
+        (change)="onDeviceFileSelected($event)"
+        accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.opus"
+        class="hidden" />
+
       <!-- Library Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-zinc-800/80">
         <div>
@@ -26,11 +35,44 @@ import { AudioPlayerService } from '../../services/audio-player.service';
           </p>
         </div>
 
-        <!-- Library Stats Pill -->
-        <div class="flex items-center gap-3">
-          <div class="px-4 py-2 rounded-2xl bg-zinc-900/80 border border-zinc-800 text-right">
-            <span class="block text-xs text-zinc-400">Library Storage</span>
-            <span class="font-bold text-white text-sm font-mono">
+        <!-- Library Header Actions & Stats -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <!-- Fetch / Rescan from Device Storage -->
+          <button
+            type="button"
+            (click)="fetchFromDeviceStorage()"
+            [disabled]="isRefreshing()"
+            class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition-colors border border-zinc-700 shadow-sm"
+            title="Rescan and fetch audio from device storage">
+            <svg class="h-3.5 w-3.5 text-violet-400" [class.animate-spin]="isRefreshing()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+            </svg>
+            <span>{{ isRefreshing() ? 'Fetching...' : 'Fetch Storage' }}</span>
+          </button>
+
+          <!-- Add / Import Audio from Device -->
+          <button
+            type="button"
+            (click)="triggerDeviceImport()"
+            [disabled]="isImporting()"
+            class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-md shadow-violet-600/20 active:scale-95">
+            @if (isImporting()) {
+              <svg class="animate-spin h-3.5 w-3.5 text-white" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+              <span>Importing...</span>
+            } @else {
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span>Add from Device</span>
+            }
+          </button>
+
+          <!-- Stats Pill -->
+          <div class="px-3.5 py-1.5 rounded-xl bg-zinc-900/80 border border-zinc-800 text-right">
+            <span class="font-bold text-white text-xs font-mono">
               {{ libraryService.songCount() }} tracks • {{ libraryService.totalStorageFormatted() }}
             </span>
           </div>
@@ -103,6 +145,8 @@ import { AudioPlayerService } from '../../services/audio-player.service';
 
           <!-- Controls Bar -->
           <div class="bg-zinc-950/70 p-4 rounded-2xl border border-zinc-800/80 space-y-3">
+            
+            <!-- Playback Timeline Row -->
             <div class="flex items-center gap-3">
               <button
                 type="button"
@@ -141,13 +185,86 @@ import { AudioPlayerService } from '../../services/audio-player.service';
               <button
                 type="button"
                 (click)="closePlayer()"
-                class="p-2 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors"
+                class="p-2 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors shrink-0"
                 title="Close Player">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                 </svg>
               </button>
             </div>
+
+            <!-- Native Volume Controls Row -->
+            <div class="flex items-center justify-between pt-2.5 border-t border-zinc-800/60 text-xs">
+              
+              <!-- Native Volume Adjuster -->
+              <div class="flex items-center gap-2">
+                <!-- Mute / Unmute Button -->
+                <button
+                  type="button"
+                  (click)="toggleMute()"
+                  class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
+                  [attr.aria-label]="isMuted() ? 'Unmute' : 'Mute'">
+                  @if (isMuted() || volume() === 0) {
+                    <svg class="h-4 w-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                      <line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+                    </svg>
+                  } @else if (volume() <= 0.45) {
+                    <svg class="h-4 w-4 text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    </svg>
+                  } @else {
+                    <svg class="h-4 w-4 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    </svg>
+                  }
+                </button>
+
+                <!-- Volume Down (-) -->
+                <button
+                  type="button"
+                  (click)="volumeDown()"
+                  class="h-6 w-6 rounded-md bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 font-bold flex items-center justify-center transition-colors text-xs"
+                  title="Volume Down">
+                  -
+                </button>
+
+                <!-- Volume Slider -->
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  [value]="isMuted() ? 0 : volume()"
+                  (input)="onVolumeChange($event)"
+                  class="w-20 sm:w-28 cursor-pointer"
+                  aria-label="Volume slider" />
+
+                <!-- Volume Up (+) -->
+                <button
+                  type="button"
+                  (click)="volumeUp()"
+                  class="h-6 w-6 rounded-md bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 font-bold flex items-center justify-center transition-colors text-xs"
+                  title="Volume Up">
+                  +
+                </button>
+
+                <!-- Percentage Label -->
+                <span class="text-[11px] font-mono text-zinc-400 min-w-8">
+                  {{ isMuted() ? 0 : Math.round(volume() * 100) }}%
+                </span>
+              </div>
+
+              <!-- Quality Badge -->
+              <div class="hidden sm:flex items-center gap-1.5 text-[11px] text-zinc-400">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                <span>Native High-Fidelity Audio</span>
+              </div>
+
+            </div>
+
           </div>
 
         </div>
@@ -190,14 +307,20 @@ import { AudioPlayerService } from '../../services/audio-player.service';
                     {{ song.title }}
                   </h4>
                   <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-400 mt-0.5">
-                    <span class="font-mono text-[11px]">{{ validator.formatDuration(song.duration) }}</span>
-                    <span>•</span>
+                    @if (song.duration) {
+                      <span class="font-mono text-[11px]">{{ validator.formatDuration(song.duration) }}</span>
+                      <span>•</span>
+                    }
                     <span class="text-[10px] uppercase font-semibold text-zinc-300 bg-zinc-800 px-1.5 py-0.2 rounded">
                       {{ song.format }}
                     </span>
                     @if (song.hasTrimmedGaps) {
                       <span>•</span>
                       <span class="text-[10px] text-amber-300 font-medium">Gaps Trimmed (-{{ song.savedGapSeconds }}s)</span>
+                    }
+                    @if (song.id.includes('import')) {
+                      <span>•</span>
+                      <span class="text-[10px] text-violet-300 font-medium">Device Imported</span>
                     }
                   </div>
                 </div>
@@ -217,32 +340,46 @@ import { AudioPlayerService } from '../../services/audio-player.service';
                   <span>Play</span>
                 </button>
 
-                <!-- Stem Export Dropdown / Buttons -->
-                <div class="flex items-center bg-zinc-800/80 border border-zinc-700/60 rounded-xl p-0.5 text-xs">
-                  @if (song.vocalsTrimmedFilename) {
+                <!-- Separate with AI button (if imported or unseparated) -->
+                @if (song.id.includes('import')) {
+                  <button
+                    type="button"
+                    (click)="separateImportedSong(song)"
+                    class="py-2 px-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-violet-300 text-xs font-medium flex items-center gap-1 border border-violet-500/30 transition-colors"
+                    title="Separate Vocals & Music with AI">
+                    <svg class="h-3.5 w-3.5 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                    </svg>
+                    <span>Separate</span>
+                  </button>
+                } @else {
+                  <!-- Stem Export Buttons -->
+                  <div class="flex items-center bg-zinc-800/80 border border-zinc-700/60 rounded-xl p-0.5 text-xs">
+                    @if (song.vocalsTrimmedFilename) {
+                      <button
+                        type="button"
+                        (click)="libraryService.exportStem(song, 'vocals_trimmed')"
+                        class="px-2 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors"
+                        title="Download Tight Vocals">
+                        Tight
+                      </button>
+                    }
                     <button
                       type="button"
-                      (click)="libraryService.exportStem(song, 'vocals_trimmed')"
+                      (click)="libraryService.exportStem(song, 'vocals')"
                       class="px-2 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors"
-                      title="Download Tight Vocals">
-                      Tight
+                      title="Download Original Vocals">
+                      Vocals
                     </button>
-                  }
-                  <button
-                    type="button"
-                    (click)="libraryService.exportStem(song, 'vocals')"
-                    class="px-2 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors"
-                    title="Download Original Vocals">
-                    Vocals
-                  </button>
-                  <button
-                    type="button"
-                    (click)="libraryService.exportStem(song, 'instrumental')"
-                    class="px-2 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors"
-                    title="Download Instrumental">
-                    Music
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      (click)="libraryService.exportStem(song, 'instrumental')"
+                      class="px-2 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors"
+                      title="Download Instrumental">
+                      Music
+                    </button>
+                  </div>
+                }
 
                 <!-- Delete Song -->
                 <button
@@ -273,8 +410,31 @@ import { AudioPlayerService } from '../../services/audio-player.service';
           <div>
             <h3 class="font-display text-lg font-bold text-white">Your PureStem Library is Empty</h3>
             <p class="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto mt-1">
-              When you separate music or YouTube videos, click <strong>"Save to Device Library"</strong> on the results page to keep them permanently here for offline listening!
+              When you download separated songs, they are automatically stored in your device's private storage. You can also import songs directly from your device!
             </p>
+          </div>
+          <div class="pt-2 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              (click)="triggerDeviceImport()"
+              class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-medium text-xs flex items-center gap-1.5 transition-all shadow-md">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span>Add Audio File from Device</span>
+            </button>
+            <button
+              type="button"
+              (click)="fetchFromDeviceStorage()"
+              class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-medium text-xs flex items-center gap-1.5 transition-colors border border-zinc-700">
+              <svg class="h-4 w-4 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+              </svg>
+              <span>Fetch from Device Storage</span>
+            </button>
           </div>
         </div>
       }
@@ -286,8 +446,14 @@ export class LibraryComponent implements OnDestroy {
   readonly libraryService = inject(LibraryService);
   readonly validator = inject(SourceValidationService);
   readonly playerService = inject(AudioPlayerService);
+  readonly sessionService = inject(SessionService);
+
+  readonly openSeparator = output<void>();
 
   readonly libraryAudioRef = viewChild<ElementRef<HTMLAudioElement>>('libraryAudio');
+  readonly deviceFileInputRef = viewChild<ElementRef<HTMLInputElement>>('deviceFileInput');
+
+  readonly Math = Math;
 
   readonly searchQuery = signal<string>('');
   readonly activeSong = signal<SavedSong | null>(null);
@@ -295,6 +461,15 @@ export class LibraryComponent implements OnDestroy {
   readonly isPlaying = signal<boolean>(false);
   readonly currentTime = signal<number>(0);
   readonly trackDuration = signal<number>(0);
+
+  // Native Volume Controls state
+  readonly volume = signal<number>(1);
+  readonly isMuted = signal<boolean>(false);
+  private prevVolume = 1;
+
+  // Device import & fetch state
+  readonly isImporting = signal<boolean>(false);
+  readonly isRefreshing = signal<boolean>(false);
 
   private activeBlobUrl: string | null = null;
 
@@ -305,6 +480,56 @@ export class LibraryComponent implements OnDestroy {
     return all.filter(s => s.title.toLowerCase().includes(q));
   });
 
+  triggerDeviceImport(): void {
+    this.deviceFileInputRef()?.nativeElement.click();
+  }
+
+  async onDeviceFileSelected(e: Event): Promise<void> {
+    const target = e.target as HTMLInputElement;
+    if (target.files && target.files.length > 0) {
+      const file = target.files[0];
+      this.isImporting.set(true);
+      try {
+        await this.libraryService.importFromDevice(file);
+      } catch (err) {
+        console.error('Import failed:', err);
+        alert('Could not import audio file into device library.');
+      } finally {
+        this.isImporting.set(false);
+        target.value = '';
+      }
+    }
+  }
+
+  async fetchFromDeviceStorage(): Promise<void> {
+    this.isRefreshing.set(true);
+    try {
+      await this.libraryService.refreshStorage();
+    } finally {
+      setTimeout(() => this.isRefreshing.set(false), 500);
+    }
+  }
+
+  async separateImportedSong(song: SavedSong): Promise<void> {
+    const blob = await this.libraryService.getAudioBlob(song.vocalsFilename);
+    if (!blob) {
+      alert('Could not read audio file from device storage.');
+      return;
+    }
+    const file = new File([blob], `${song.title}.${song.format}`, { type: `audio/${song.format}` });
+    const meta = await this.validator.extractFileMetadata(file);
+
+    const source: AudioSource = {
+      id: `file-${Date.now()}`,
+      sourceType: 'file',
+      file,
+      metadata: meta
+    };
+
+    this.sessionService.setAudioSource(source);
+    this.openSeparator.emit();
+  }
+
   onSearchInput(e: Event): void {
     const val = (e.target as HTMLInputElement).value;
     this.searchQuery.set(val);
@@ -313,7 +538,6 @@ export class LibraryComponent implements OnDestroy {
   async playSong(song: SavedSong, stem: 'vocals' | 'vocals_trimmed' | 'instrumental'): Promise<void> {
     this.playerService.stopAll();
     this.activeSong.set(song);
-    // If song doesn't have trimmed vocals, fallback to vocals
     const chosenStem = (stem === 'vocals_trimmed' && !song.vocalsTrimmedFilename) ? 'vocals' : stem;
     this.activeStem.set(chosenStem);
     await this.loadAndPlayCurrentStem();
@@ -349,6 +573,7 @@ export class LibraryComponent implements OnDestroy {
     const audio = this.libraryAudioRef()?.nativeElement;
     if (audio) {
       audio.src = this.activeBlobUrl;
+      audio.volume = this.isMuted() ? 0 : this.volume();
       audio.load();
       audio.play().then(() => {
         this.isPlaying.set(true);
@@ -382,6 +607,48 @@ export class LibraryComponent implements OnDestroy {
       audio.currentTime = val;
       this.currentTime.set(val);
     }
+  }
+
+  onVolumeChange(e: Event): void {
+    const val = parseFloat((e.target as HTMLInputElement).value);
+    this.volume.set(val);
+    this.isMuted.set(val === 0);
+    const audio = this.libraryAudioRef()?.nativeElement;
+    if (audio) {
+      audio.volume = val;
+    }
+  }
+
+  toggleMute(): void {
+    const audio = this.libraryAudioRef()?.nativeElement;
+    if (this.isMuted()) {
+      this.isMuted.set(false);
+      const restore = this.prevVolume || 0.8;
+      this.volume.set(restore);
+      if (audio) audio.volume = restore;
+    } else {
+      this.prevVolume = this.volume();
+      this.isMuted.set(true);
+      if (audio) audio.volume = 0;
+    }
+  }
+
+  volumeUp(): void {
+    const next = Math.min(1, Math.round((this.volume() + 0.1) * 100) / 100);
+    this.volume.set(next);
+    this.isMuted.set(false);
+    const audio = this.libraryAudioRef()?.nativeElement;
+    if (audio) audio.volume = next;
+  }
+
+  volumeDown(): void {
+    const next = Math.max(0, Math.round((this.volume() - 0.1) * 100) / 100);
+    this.volume.set(next);
+    if (next === 0) {
+      this.isMuted.set(true);
+    }
+    const audio = this.libraryAudioRef()?.nativeElement;
+    if (audio) audio.volume = next;
   }
 
   onTimeUpdate(): void {

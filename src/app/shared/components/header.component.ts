@@ -99,8 +99,15 @@ import { LibraryService } from '../../services/library.service';
             Privacy
           </button>
 
-          <!-- Install App Button (When Available) -->
-          @if (pwaService.canInstall()) {
+          <!-- Install App Button (Only when installable, or show Installed status if already installed) -->
+          @if (pwaService.isInstalled()) {
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-lg">
+              <svg class="h-3.5 w-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              <span class="hidden sm:inline">App Installed</span>
+            </span>
+          } @else if (pwaService.canInstall()) {
             <button
               type="button"
               (click)="installPwa()"
