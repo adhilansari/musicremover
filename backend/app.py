@@ -47,6 +47,16 @@ app.add_middleware(
 TEMP_BASE_DIR = Path(tempfile.gettempdir()) / "purestem_jobs"
 TEMP_BASE_DIR.mkdir(parents=True, exist_ok=True)
 
+def clean_and_sanitize_filename(name: str) -> str:
+    """Cleans YouTube or user file title, stripping illegal filesystem characters while preserving readability."""
+    import re
+    # Remove chars not allowed in Windows/Mac/Linux filenames
+    cleaned = re.sub(r'[\\/*?:"<>|]', '_', name)
+    # Collapse consecutive spaces or underscores
+    cleaned = re.sub(r'\s+', ' ', cleaned)
+    cleaned = re.sub(r'_+', '_', cleaned).strip('. _-')
+    return cleaned or "PureStem Track"
+
 # In-memory job state tracking (transient only)
 jobs_lock = threading.Lock()
 jobs: Dict[str, Dict[str, Any]] = {}
@@ -350,30 +360,34 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
         )
 
-        # Create ZIP bundle with tracks
+        # Create ZIP bundle with tracks matching real song/YouTube title
+        raw_name = jobs.get(job_id, {}).get("filename", "PureStem Track")
+        base_name = clean_and_sanitize_filename(Path(raw_name).stem)
+
         import zipfile
         zip_path = job_dir / "tracks.zip"
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-            zf.write(vocals_wav_path, arcname="vocals_original.wav")
-            zf.write(vocals_trimmed_wav_path, arcname="vocals_tight_continuous.wav")
-            zf.write(instrumental_wav_path, arcname="instrumental.wav")
+            zf.write(vocals_wav_path, arcname=f"{base_name} — Vocals (Original).wav")
+            zf.write(vocals_trimmed_wav_path, arcname=f"{base_name} — Vocals (Continuous).wav")
+            zf.write(instrumental_wav_path, arcname=f"{base_name} — Instrumental.wav")
             if vocals_mp3_path.exists():
-                zf.write(vocals_mp3_path, arcname="vocals_original.mp3")
+                zf.write(vocals_mp3_path, arcname=f"{base_name} — Vocals (Original).mp3")
             if vocals_trimmed_mp3_path.exists():
-                zf.write(vocals_trimmed_mp3_path, arcname="vocals_tight_continuous.mp3")
+                zf.write(vocals_trimmed_mp3_path, arcname=f"{base_name} — Vocals (Continuous).mp3")
             if instrumental_mp3_path.exists():
-                zf.write(instrumental_mp3_path, arcname="instrumental.mp3")
+                zf.write(instrumental_mp3_path, arcname=f"{base_name} — Instrumental.mp3")
             
             manifest_info = (
-                "PureStem Audio Separation & Smart Gap Trimming\n"
-                "----------------------------------------------\n"
-                "Generated with HTDemucs AI Music Remover.\n\n"
-                "- vocals_original: Isolated vocal stem retaining original timing.\n"
-                "- vocals_tight_continuous: Long instrumental pauses (>2s) trimmed to 0.8s breath pauses for seamless vocal listening.\n"
-                "- instrumental: Full accompaniment with vocals completely removed.\n\n"
-                "Privacy Notice: Source audio was processed temporarily and immediately purged.\n"
+                f"PureStem Audio Separation & Smart Gap Trimming\n"
+                f"Title: {base_name}\n"
+                f"----------------------------------------------\n"
+                f"Generated with HTDemucs AI Music Remover.\n\n"
+                f"- Vocals (Original): Isolated vocal stem retaining original song synchronization.\n"
+                f"- Vocals (Continuous): Long non-vocal pauses (>2s) trimmed to 0.8s breath pauses for seamless vocal listening.\n"
+                f"- Instrumental: Full accompaniment with vocals completely removed.\n\n"
+                f"Privacy Notice: Source audio was processed temporarily and immediately purged.\n"
             )
-            zf.writestr("README_PURESTEM.txt", manifest_info)
+            zf.writestr(f"README_{base_name}.txt", manifest_info)
 
         # Cleanup original uploaded file to minimize disk footprint immediately
         if input_path.exists():
@@ -451,10 +465,12 @@ async def create_separation_job(
 class YouTubeSeparationRequest(BaseModel):
     url: str
     format: str = "wav"
+    title: Optional[str] = None
 
-def process_youtube_separation_sync(job_id: str, youtube_url: str):
+def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: Optional[str] = None):
     """
     Downloads YouTube audio using yt-dlp and executes Demucs stem separation.
+    Retains the exact YouTube video title for stems and downloads.
     """
     job_dir = TEMP_BASE_DIR / job_id
     try:
@@ -489,16 +505,19 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str):
             'no_warnings': True,
         }
 
+        raw_title = user_title or 'YouTube Song'
         try:
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(youtube_url, download=True)
-                clean_title = info.get('title', 'YouTube Song')
+                raw_title = info.get('title') or raw_title
         except Exception as yt_err:
             # Fallback retry with mweb/ios client if android gave error
             ydl_opts['extractor_args']['youtube']['player_client'] = ['ios', 'mweb']
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(youtube_url, download=True)
-                clean_title = info.get('title', 'YouTube Song')
+                raw_title = info.get('title') or raw_title
+
+        clean_title = clean_and_sanitize_filename(raw_title)
 
         with jobs_lock:
             if job_id in jobs:
@@ -547,26 +566,36 @@ async def create_youtube_separation_job(req: YouTubeSeparationRequest):
     job_dir = TEMP_BASE_DIR / job_id
     job_dir.mkdir(parents=True, exist_ok=True)
 
+    initial_title = clean_and_sanitize_filename(req.title.strip()) if req.title and req.title.strip() else "YouTube Song"
+
     with jobs_lock:
         jobs[job_id] = {
             "created_at": time.time(),
             "status": "queued",
             "progress": 5,
             "stage": "Initializing YouTube Audio Stream",
-            "filename": "YouTube Audio",
+            "filename": f"{initial_title}.wav",
             "cancelled": False
         }
 
-    threading.Thread(target=process_youtube_separation_sync, args=(job_id, canonical_url), daemon=True).start()
+    threading.Thread(target=process_youtube_separation_sync, args=(job_id, canonical_url, req.title), daemon=True).start()
 
-    return {"job_id": job_id, "status": "queued", "url": canonical_url}
+    return {"job_id": job_id, "status": "queued", "url": canonical_url, "title": initial_title}
 
 
 @app.get("/api/jobs/{job_id}/stream/{track_type}")
-def stream_track(job_id: str, track_type: str, format: str = "wav", trimmed: bool = False):
+def stream_track(
+    job_id: str,
+    track_type: str,
+    format: str = "wav",
+    trimmed: bool = False,
+    cleanup_after: bool = False,
+    background_tasks: BackgroundTasks = BackgroundTasks()
+):
     """
     Streams the separated audio track (vocals, vocals_trimmed, or instrumental).
-    Includes headers to prevent browser caching of private audio.
+    Filename matches the actual song/YouTube title.
+    When cleanup_after is True, securely deletes unwanted temporary files after successful transmission.
     """
     with jobs_lock:
         job = jobs.get(job_id)
@@ -577,25 +606,32 @@ def stream_track(job_id: str, track_type: str, format: str = "wav", trimmed: boo
     ext = "mp3" if format.lower() == "mp3" else "wav"
     media_type = "audio/mpeg" if ext == "mp3" else "audio/wav"
 
+    raw_title = job.get("filename") or "PureStem Track"
+    base_clean = clean_and_sanitize_filename(Path(raw_title).stem)
+
     if track_type in ("vocals", "vocals_trimmed"):
         use_trimmed = (track_type == "vocals_trimmed" or trimmed)
         target_name = "vocals_trimmed" if use_trimmed else "vocals"
         file_path = job_dir / f"{target_name}.{ext}"
         if not file_path.exists():
             file_path = job_dir / f"vocals.{ext}"
-        filename = f"purestem-{target_name}.{ext}"
+        vocal_label = "Vocals (Continuous)" if use_trimmed else "Vocals (Original)"
+        filename = f"{base_clean} — {vocal_label}.{ext}"
     elif track_type == "instrumental":
         file_path = job_dir / f"instrumental.{ext}"
-        filename = f"purestem-instrumental.{ext}"
+        filename = f"{base_clean} — Instrumental.{ext}"
     elif track_type == "zip":
         file_path = job_dir / "tracks.zip"
-        filename = "purestem-separated-tracks.zip"
+        filename = f"{base_clean} — Separated Stems.zip"
         media_type = "application/zip"
     else:
         raise HTTPException(status_code=400, detail="Invalid track type. Choose 'vocals', 'vocals_trimmed', 'instrumental', or 'zip'.")
 
     if not file_path.exists():
         raise HTTPException(status_code=404, detail=f"File for {track_type} ({ext}) not found")
+
+    if cleanup_after:
+        background_tasks.add_task(purge_job, job_id)
 
     return FileResponse(
         path=file_path,
@@ -607,6 +643,14 @@ def stream_track(job_id: str, track_type: str, format: str = "wav", trimmed: boo
             "Expires": "0"
         }
     )
+
+@app.post("/api/jobs/{job_id}/cleanup")
+def cleanup_after_download(job_id: str):
+    """
+    Triggered after successful download to immediately purge all unwanted temporary files.
+    """
+    purge_job(job_id)
+    return {"message": "Temporary files safely purged following successful download.", "job_id": job_id}
 
 @app.delete("/api/jobs/{job_id}")
 def cancel_and_cleanup_job(job_id: str):

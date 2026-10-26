@@ -87,7 +87,7 @@ export class AudioEngineService {
     }
   }
 
-  async separateYouTube(url: string, format: OutputFormat = 'wav'): Promise<SeparationResult> {
+  async separateYouTube(url: string, format: OutputFormat = 'wav', songTitle?: string): Promise<SeparationResult> {
     this.errorMessage.set(null);
     this.processingStatus.set('validating');
     this.progressPercentage.set(5);
@@ -96,7 +96,7 @@ export class AudioEngineService {
     const res = await fetch(`${this.backendApiUrl}/api/jobs/youtube`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, format })
+      body: JSON.stringify({ url, format, title: songTitle })
     });
 
     if (!res.ok) {
@@ -108,7 +108,7 @@ export class AudioEngineService {
     this.activeJobId.set(job_id);
     this.processingStatus.set('processing');
 
-    return this.pollJobCompletion(job_id, format, 'YouTube Song');
+    return this.pollJobCompletion(job_id, format, songTitle || 'YouTube Song');
   }
 
   private async separateWithBackend(file: File, format: OutputFormat): Promise<SeparationResult> {

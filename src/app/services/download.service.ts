@@ -8,27 +8,30 @@ import { AudioTrackResult } from '../models/audio.models';
 export class DownloadService {
   /**
    * Downloads a single Blob with native browser download.
+   * Returns true on successful trigger, false if aborted.
    */
-  async downloadBlob(blob: Blob, filename: string): Promise<void> {
+  async downloadBlob(blob: Blob, filename: string): Promise<boolean> {
+    const cleanFilename = filename.replace(/[\\/*?:"<>|]/g, '_').trim();
+
     // Try modern File System Access API if user supports it and it's a direct user interaction
     if ('showSaveFilePicker' in window) {
       try {
         const pickerOpts = {
-          suggestedName: filename,
+          suggestedName: cleanFilename,
           types: [{
             description: 'Audio Track',
-            accept: { [blob.type || 'audio/wav']: [`.${filename.split('.').pop()}`] },
+            accept: { [blob.type || 'audio/wav']: [`.${cleanFilename.split('.').pop()}`] },
           }],
         };
         const handle = await (window as unknown as { showSaveFilePicker: (opts: unknown) => Promise<FileSystemFileHandle> }).showSaveFilePicker(pickerOpts);
         const writable = await handle.createWritable();
         await writable.write(blob);
         await writable.close();
-        return;
+        return true;
       } catch (err) {
-        // User cancelled or unsupported browser, fallback to standard anchor download
+        // User cancelled
         if (err instanceof Error && err.name === 'AbortError') {
-          return;
+          return false;
         }
       }
     }
@@ -37,11 +40,12 @@ export class DownloadService {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = filename;
+    link.download = cleanFilename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return true;
   }
 
   /**
@@ -53,32 +57,33 @@ export class DownloadService {
     baseName: string,
     existingZipBlob?: Blob,
     vocalsTrimmed?: AudioTrackResult
-  ): Promise<Blob> {
+  ): Promise<boolean> {
+    const cleanBase = baseName.replace(/[\\/*?:"<>|]/g, '_').trim();
+
     if (existingZipBlob) {
-      await this.downloadBlob(existingZipBlob, `${baseName}-separated-tracks.zip`);
-      return existingZipBlob;
+      return this.downloadBlob(existingZipBlob, `${cleanBase} — Separated Stems.zip`);
     }
 
     // Create client-side zip with JSZip
     const zip = new JSZip();
-    zip.file(`${baseName}-vocals-original.${vocals.format}`, vocals.blob);
+    zip.file(`${cleanBase} — Vocals (Original).${vocals.format}`, vocals.blob);
     if (vocalsTrimmed) {
-      zip.file(`${baseName}-vocals-continuous-listening.${vocalsTrimmed.format}`, vocalsTrimmed.blob);
+      zip.file(`${cleanBase} — Vocals (Continuous).${vocalsTrimmed.format}`, vocalsTrimmed.blob);
     }
-    zip.file(`${baseName}-instrumental.${instrumental.format}`, instrumental.blob);
+    zip.file(`${cleanBase} — Instrumental.${instrumental.format}`, instrumental.blob);
     zip.file(
-      'PURESTEM_INFO.txt',
+      `README_${cleanBase}.txt`,
       `PureStem Audio Separation & Smart Gap Trimming\n` +
-      `Source: ${baseName}\n` +
+      `Source: ${cleanBase}\n` +
+      `----------------------------------------------\n` +
       `Separated into pristine Vocals and Instrumental stems.\n\n` +
-      `- vocals-original: Original timing preserved.\n` +
-      `- vocals-continuous-listening: Long instrumental breaks trimmed for seamless vocal listening.\n` +
-      `- instrumental: Accompaniment with vocals removed.\n\n` +
+      `- Vocals (Original): Original timing preserved.\n` +
+      `- Vocals (Continuous): Long non-vocal pauses (>2s) trimmed to 0.8s breath pauses for seamless vocal listening.\n` +
+      `- Instrumental: Accompaniment with vocals removed.\n\n` +
       `Privacy Assurance: Audio processed temporarily. Never stored on server or cloud.\n`
     );
 
     const zipBlob = await zip.generateAsync({ type: 'blob' });
-    await this.downloadBlob(zipBlob, `${baseName}-separated-tracks.zip`);
-    return zipBlob;
+    return this.downloadBlob(zipBlob, `${cleanBase} — Separated Stems.zip`);
   }
 }

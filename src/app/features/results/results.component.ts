@@ -25,6 +25,36 @@ import { SourceValidationService } from '../../services/source-validation.servic
           </p>
         </div>
 
+        <!-- Download Success & Cleanup Notification -->
+        @if (downloadSuccessNotice()) {
+          <div class="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-4 text-xs sm:text-sm text-emerald-300 flex items-center justify-between gap-3 animate-fade-in shadow-lg shadow-emerald-500/10">
+            <div class="flex items-center gap-3">
+              <div class="h-9 w-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+              </div>
+              <div class="overflow-hidden">
+                <p class="font-semibold text-emerald-200 truncate">
+                  Downloaded: <span class="text-white font-mono">{{ downloadSuccessNotice() }}</span>
+                </p>
+                <p class="text-[11px] text-emerald-400/80">
+                  Unwanted temporary files were safely removed from disk. In-memory audio remains ready for playback.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              (click)="downloadSuccessNotice.set(null)"
+              class="p-1.5 text-emerald-400 hover:text-white rounded-lg hover:bg-emerald-500/20 transition-colors shrink-0"
+              aria-label="Dismiss notice">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </div>
+        }
+
         <!-- Hidden Native Audio Elements for Web Audio API binding -->
         <audio #vocalsAudio [src]="activeVocalsTrack()?.blobUrl || result.vocals.blobUrl" preload="metadata"></audio>
         <audio #instrumentalAudio [src]="result.instrumental.blobUrl" preload="metadata"></audio>
@@ -354,6 +384,7 @@ export class ResultsComponent implements AfterViewInit {
   readonly Math = Math;
 
   readonly vocalsPlaybackMode = signal<'trimmed' | 'original'>('trimmed');
+  readonly downloadSuccessNotice = signal<string | null>(null);
 
   readonly activeVocalsTrack = computed(() => {
     const res = this.sessionService.separationResult();
@@ -394,51 +425,74 @@ export class ResultsComponent implements AfterViewInit {
     this.playerService.setVolume(type, val);
   }
 
-  private getBaseFilename(): string {
-    const original = this.sessionService.separationResult()?.sourceFilename || 'purestem';
-    const idx = original.lastIndexOf('.');
-    return idx !== -1 ? original.substring(0, idx) : original;
+  private handleSuccessfulDownload(filename: string): void {
+    // Only after a successful download, immediately purge unwanted temporary server files
+    this.sessionService.purgeServerJob();
+    this.downloadSuccessNotice.set(filename);
+    setTimeout(() => {
+      if (this.downloadSuccessNotice() === filename) {
+        this.downloadSuccessNotice.set(null);
+      }
+    }, 8000);
   }
 
-  downloadActiveVocals(): void {
+  private getBaseFilename(): string {
+    const original = this.sessionService.separationResult()?.sourceFilename || 'PureStem Track';
+    const idx = original.lastIndexOf('.');
+    const base = idx !== -1 ? original.substring(0, idx) : original;
+    return base.replace(/[\\/*?:"<>|]/g, '_').replace(/\s+/g, ' ').trim() || 'PureStem Track';
+  }
+
+  async downloadActiveVocals(): Promise<void> {
     const res = this.sessionService.separationResult();
     if (!res) return;
     const track = this.activeVocalsTrack() || res.vocals;
     const isTrimmed = this.vocalsPlaybackMode() === 'trimmed' && !!res.vocalsTrimmed;
-    const suffix = isTrimmed ? 'vocals-continuous' : 'vocals-original';
-    const filename = `${this.getBaseFilename()}-${suffix}.${track.format}`;
-    this.downloadService.downloadBlob(track.blob, filename);
-  }
-
-  downloadAlternateVocals(): void {
-    const res = this.sessionService.separationResult();
-    if (!res || !res.vocalsTrimmed) return;
-    if (this.vocalsPlaybackMode() === 'trimmed') {
-      const filename = `${this.getBaseFilename()}-vocals-original.${res.vocals.format}`;
-      this.downloadService.downloadBlob(res.vocals.blob, filename);
-    } else {
-      const filename = `${this.getBaseFilename()}-vocals-continuous.${res.vocalsTrimmed.format}`;
-      this.downloadService.downloadBlob(res.vocalsTrimmed.blob, filename);
+    const label = isTrimmed ? 'Vocals (Continuous)' : 'Vocals (Original)';
+    const filename = `${this.getBaseFilename()} — ${label}.${track.format}`;
+    const success = await this.downloadService.downloadBlob(track.blob, filename);
+    if (success) {
+      this.handleSuccessfulDownload(filename);
     }
   }
 
-  downloadInstrumental(): void {
+  async downloadAlternateVocals(): Promise<void> {
+    const res = this.sessionService.separationResult();
+    if (!res || !res.vocalsTrimmed) return;
+    const isCurrentlyTrimmed = this.vocalsPlaybackMode() === 'trimmed';
+    const label = isCurrentlyTrimmed ? 'Vocals (Original)' : 'Vocals (Continuous)';
+    const track = isCurrentlyTrimmed ? res.vocals : res.vocalsTrimmed;
+    const filename = `${this.getBaseFilename()} — ${label}.${track.format}`;
+    const success = await this.downloadService.downloadBlob(track.blob, filename);
+    if (success) {
+      this.handleSuccessfulDownload(filename);
+    }
+  }
+
+  async downloadInstrumental(): Promise<void> {
     const res = this.sessionService.separationResult();
     if (!res) return;
-    const filename = `${this.getBaseFilename()}-instrumental.${res.instrumental.format}`;
-    this.downloadService.downloadBlob(res.instrumental.blob, filename);
+    const filename = `${this.getBaseFilename()} — Instrumental.${res.instrumental.format}`;
+    const success = await this.downloadService.downloadBlob(res.instrumental.blob, filename);
+    if (success) {
+      this.handleSuccessfulDownload(filename);
+    }
   }
 
   async downloadBothZip(): Promise<void> {
     const res = this.sessionService.separationResult();
     if (!res) return;
-    await this.downloadService.downloadZip(
+    const zipName = `${this.getBaseFilename()} — Separated Stems.zip`;
+    const success = await this.downloadService.downloadZip(
       res.vocals,
       res.instrumental,
       this.getBaseFilename(),
       res.zipBlob,
       res.vocalsTrimmed
     );
+    if (success) {
+      this.handleSuccessfulDownload(zipName);
+    }
   }
 
   clearSession(): void {

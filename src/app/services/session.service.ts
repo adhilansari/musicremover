@@ -63,7 +63,11 @@ export class SessionService {
     try {
       let result: SeparationResult;
       if (source.sourceType === 'youtube' && source.youtubeUrl) {
-        result = await this.audioEngine.separateYouTube(source.youtubeUrl, this.selectedFormat());
+        result = await this.audioEngine.separateYouTube(
+          source.youtubeUrl,
+          this.selectedFormat(),
+          source.metadata.name
+        );
       } else {
         result = await this.audioEngine.separateAudio(source.file!, this.selectedFormat());
       }
@@ -79,6 +83,22 @@ export class SessionService {
   async cancelProcessing(): Promise<void> {
     await this.audioEngine.cancelCurrentJob();
     this.isProcessing.set(false);
+  }
+
+  /**
+   * Purges unwanted server files immediately following a successful download,
+   * keeping the in-browser audio blobs active so playback and repeat downloads remain smooth.
+   */
+  async purgeServerJob(): Promise<void> {
+    const currentResult = this.separationResult();
+    if (currentResult && currentResult.engine === 'local-ai' && currentResult.jobId) {
+      try {
+        await fetch(`http://127.0.0.1:8000/api/jobs/${currentResult.jobId}/cleanup`, {
+          method: 'POST',
+          keepalive: true
+        });
+      } catch {}
+    }
   }
 
   /**
