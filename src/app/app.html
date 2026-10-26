@@ -2,6 +2,8 @@
   
   <!-- Header with PWA installation & navigation triggers -->
   <app-header
+    [currentTab]="activeTab()"
+    (tabChange)="setTab($event)"
     (openPrivacy)="showPrivacyModal.set(true)"
     (openHowItWorks)="showHowItWorksModal.set(true)">
   </app-header>
@@ -18,22 +20,27 @@
         <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
         <line x1="12" y1="20" x2="12.01" y2="20"/>
       </svg>
-      <span>You are currently offline. PureStem is functioning in local In-Browser DSP mode.</span>
+      <span>You are currently offline. PureStem is functioning in local In-Browser DSP mode with full Library access.</span>
     </div>
   }
 
   <!-- Main View Router / State Machine -->
   <main class="flex-1 px-4 sm:px-6 py-8 sm:py-12 flex flex-col justify-center">
     
-    @if (sessionService.separationResult()) {
-      <!-- Results & Stems Player Screen -->
-      <app-results></app-results>
-    } @else if (sessionService.isProcessing()) {
-      <!-- Separation In Progress Screen -->
-      <app-processing></app-processing>
+    @if (activeTab() === 'library') {
+      <!-- Persistent Device Library Screen -->
+      <app-library></app-library>
     } @else {
-      <!-- Audio Source Upload & Selection Screen -->
-      <app-upload></app-upload>
+      @if (sessionService.separationResult()) {
+        <!-- Results & Stems Player Screen -->
+        <app-results (openLibrary)="setTab('library')"></app-results>
+      } @else if (sessionService.isProcessing()) {
+        <!-- Separation In Progress Screen -->
+        <app-processing></app-processing>
+      } @else {
+        <!-- Audio Source Upload & Selection Screen -->
+        <app-upload></app-upload>
+      }
     }
 
   </main>
@@ -53,3 +60,4 @@
   </app-how-it-works-modal>
 
 </div>
+

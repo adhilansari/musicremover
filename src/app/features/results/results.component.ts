@@ -1,8 +1,9 @@
-import { Component, inject, viewChild, ElementRef, AfterViewInit, signal, computed } from '@angular/core';
+import { Component, inject, viewChild, ElementRef, AfterViewInit, signal, computed, output } from '@angular/core';
 import { SessionService } from '../../services/session.service';
 import { AudioPlayerService } from '../../services/audio-player.service';
 import { DownloadService } from '../../services/download.service';
 import { SourceValidationService } from '../../services/source-validation.service';
+import { LibraryService } from '../../services/library.service';
 
 @Component({
   selector: 'app-results',
@@ -51,6 +52,30 @@ import { SourceValidationService } from '../../services/source-validation.servic
               <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
               </svg>
+            </button>
+          </div>
+        }
+
+        <!-- Library Saved Notification Banner -->
+        @if (librarySaveNotice()) {
+          <div class="rounded-2xl bg-violet-500/10 border border-violet-500/30 p-4 text-xs sm:text-sm text-violet-200 flex items-center justify-between gap-3 animate-fade-in shadow-lg shadow-violet-500/10">
+            <div class="flex items-center gap-3">
+              <div class="h-9 w-9 rounded-xl bg-violet-500/20 text-violet-300 flex items-center justify-center shrink-0 border border-violet-500/30">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                </svg>
+              </div>
+              <div>
+                <p class="font-semibold text-white">{{ librarySaveNotice() }}</p>
+                <p class="text-[11px] text-zinc-400">Accessible anytime offline in your device library, even with no internet connection.</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              (click)="openLibrary.emit()"
+              class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-medium text-xs flex items-center gap-1.5 transition-colors shrink-0 shadow-md">
+              <span>Go to Library</span>
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
           </div>
         }
@@ -336,23 +361,60 @@ import { SourceValidationService } from '../../services/source-validation.servic
         </div>
 
         <!-- Master Actions Bar -->
-        <div class="rounded-3xl bg-zinc-900/60 border border-zinc-800/80 p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="rounded-3xl bg-zinc-900/60 border border-zinc-800/80 p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-4">
           
-          <!-- Download Both as ZIP Button -->
-          <button
-            type="button"
-            (click)="downloadBothZip()"
-            class="w-full sm:w-auto py-3.5 px-6 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 font-bold text-white text-xs sm:text-sm shadow-lg shadow-violet-600/25 flex items-center justify-center gap-2 transition-all active:scale-95">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-              <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
-              <line x1="12" y1="22.08" x2="12" y2="12"/>
-            </svg>
-            <span>Download Both Tracks (.ZIP)</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+            <!-- Download Both as ZIP Button -->
+            <button
+              type="button"
+              (click)="downloadBothZip()"
+              class="flex-1 sm:flex-initial py-3.5 px-6 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 font-bold text-white text-xs sm:text-sm shadow-lg shadow-violet-600/25 flex items-center justify-center gap-2 transition-all active:scale-95">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                <line x1="12" y1="22.08" x2="12" y2="12"/>
+              </svg>
+              <span>Download Both Tracks (.ZIP)</span>
+            </button>
+
+            <!-- Save to Device Library Button -->
+            @if (!isSavedToLibrary()) {
+              <button
+                type="button"
+                (click)="saveToDeviceLibrary()"
+                [disabled]="isSavingToLibrary()"
+                class="flex-1 sm:flex-initial py-3.5 px-5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 hover:border-violet-500/50 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-95">
+                @if (isSavingToLibrary()) {
+                  <svg class="animate-spin h-4 w-4 text-violet-400" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                  <span>Saving to Device...</span>
+                } @else {
+                  <svg class="h-4 w-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                    <polyline points="17 21 17 13 7 13 7 21"/>
+                    <polyline points="7 3 7 8 15 8"/>
+                  </svg>
+                  <span>Save to Device Library</span>
+                }
+              </button>
+            } @else {
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 py-3 px-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+                  <svg class="h-4 w-4 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                  Saved in Library
+                </span>
+                <button
+                  type="button"
+                  (click)="openLibrary.emit()"
+                  class="py-3 px-3.5 rounded-xl bg-violet-600/30 hover:bg-violet-600/50 border border-violet-500/40 text-violet-200 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                  <span>Open</span>
+                  <svg class="h-3.5 w-3.5 text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+              </div>
+            }
+          </div>
 
           <!-- Clean Session & New Song Buttons -->
-          <div class="flex items-center gap-3 w-full sm:w-auto justify-end">
+          <div class="flex items-center gap-3 w-full md:w-auto justify-end">
             <button
               type="button"
               (click)="clearSession()"
@@ -377,6 +439,9 @@ export class ResultsComponent implements AfterViewInit {
   readonly playerService = inject(AudioPlayerService);
   readonly downloadService = inject(DownloadService);
   readonly validator = inject(SourceValidationService);
+  readonly libraryService = inject(LibraryService);
+
+  readonly openLibrary = output<void>();
 
   readonly vocalsAudioRef = viewChild<ElementRef<HTMLAudioElement>>('vocalsAudio');
   readonly instrumentalAudioRef = viewChild<ElementRef<HTMLAudioElement>>('instrumentalAudio');
@@ -385,6 +450,9 @@ export class ResultsComponent implements AfterViewInit {
 
   readonly vocalsPlaybackMode = signal<'trimmed' | 'original'>('trimmed');
   readonly downloadSuccessNotice = signal<string | null>(null);
+  readonly isSavingToLibrary = signal<boolean>(false);
+  readonly isSavedToLibrary = signal<boolean>(false);
+  readonly librarySaveNotice = signal<string | null>(null);
 
   readonly activeVocalsTrack = computed(() => {
     const res = this.sessionService.separationResult();
@@ -404,6 +472,11 @@ export class ResultsComponent implements AfterViewInit {
     }
     if (iAudio) {
       this.playerService.registerPlayer('instrumental', iAudio);
+    }
+
+    const res = this.sessionService.separationResult();
+    if (res && this.libraryService.isAlreadySaved(this.getBaseFilename())) {
+      this.isSavedToLibrary.set(true);
     }
   }
 
@@ -436,11 +509,31 @@ export class ResultsComponent implements AfterViewInit {
     }, 8000);
   }
 
-  private getBaseFilename(): string {
+  getBaseFilename(): string {
     const original = this.sessionService.separationResult()?.sourceFilename || 'PureStem Track';
     const idx = original.lastIndexOf('.');
     const base = idx !== -1 ? original.substring(0, idx) : original;
     return base.replace(/[\\/*?:"<>|]/g, '_').replace(/\s+/g, ' ').trim() || 'PureStem Track';
+  }
+
+  async saveToDeviceLibrary(): Promise<void> {
+    const res = this.sessionService.separationResult();
+    if (!res || this.isSavingToLibrary()) return;
+
+    this.isSavingToLibrary.set(true);
+    try {
+      await this.libraryService.saveSeparation(res, this.getBaseFilename());
+      this.isSavedToLibrary.set(true);
+      this.librarySaveNotice.set(`"${this.getBaseFilename()}" is stored permanently on your device!`);
+      setTimeout(() => {
+        this.librarySaveNotice.set(null);
+      }, 7000);
+    } catch (err) {
+      console.error('Failed to save to device library:', err);
+      alert('Could not save to device storage. Please check browser storage permissions.');
+    } finally {
+      this.isSavingToLibrary.set(false);
+    }
   }
 
   async downloadActiveVocals(): Promise<void> {
@@ -499,3 +592,4 @@ export class ResultsComponent implements AfterViewInit {
     this.sessionService.clearSession();
   }
 }
+

@@ -72,3 +72,20 @@ export interface EngineHealth {
   torchVersion?: string;
   isAvailable: boolean;
 }
+
+export interface SavedSong {
+  id: string;
+  title: string;
+  sourceType: 'file' | 'youtube';
+  thumbnailUrl?: string;
+  duration: number;
+  trimmedDuration?: number;
+  savedGapSeconds?: number;
+  hasTrimmedGaps?: boolean;
+  format: OutputFormat;
+  createdAt: number;
+  sizeBytes: number;
+  vocalsFilename: string;
+  vocalsTrimmedFilename?: string;
+  instrumentalFilename: string;
+}
