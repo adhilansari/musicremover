@@ -31,12 +31,20 @@ export class AudioEngineService {
 
   constructor() {
     this.checkBackendHealth();
+    // Heartbeat every 5 seconds to automatically detect when backend becomes available
+    if (typeof window !== 'undefined') {
+      window.setInterval(() => {
+        if (!this.backendHealth().isAvailable) {
+          this.checkBackendHealth();
+        }
+      }, 5000);
+    }
   }
 
   async checkBackendHealth(): Promise<boolean> {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 2000);
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
       const res = await fetch(`${this.backendApiUrl}/api/health`, { signal: controller.signal });
       clearTimeout(timeoutId);
 
@@ -49,6 +57,8 @@ export class AudioEngineService {
           torchVersion: data.torch_version,
           isAvailable: true
         });
+        // Always prioritize the Demucs AI engine when backend is running
+        this.activeEngine.set('local-ai');
         return true;
       }
     } catch {

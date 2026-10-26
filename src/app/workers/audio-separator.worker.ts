@@ -208,6 +208,55 @@ function removeLongVocalGaps(
   };
 }
 
+// Standard 2nd order Biquad IIR Filter for audio processing
+class BiquadFilter {
+  private b0 = 0; private b1 = 0; private b2 = 0;
+  private a1 = 0; private a2 = 0;
+  private x1 = 0; private x2 = 0;
+  private y1 = 0; private y2 = 0;
+
+  static createHighPass(sampleRate: number, cutoffHz: number, q: number = 0.707): BiquadFilter {
+    const filter = new BiquadFilter();
+    const w0 = 2 * Math.PI * cutoffHz / sampleRate;
+    const cosW = Math.cos(w0);
+    const sinW = Math.sin(w0);
+    const alpha = sinW / (2 * q);
+
+    const a0 = 1 + alpha;
+    filter.b0 = ((1 + cosW) / 2) / a0;
+    filter.b1 = (-(1 + cosW)) / a0;
+    filter.b2 = ((1 + cosW) / 2) / a0;
+    filter.a1 = (-2 * cosW) / a0;
+    filter.a2 = (1 - alpha) / a0;
+    return filter;
+  }
+
+  static createLowPass(sampleRate: number, cutoffHz: number, q: number = 0.707): BiquadFilter {
+    const filter = new BiquadFilter();
+    const w0 = 2 * Math.PI * cutoffHz / sampleRate;
+    const cosW = Math.cos(w0);
+    const sinW = Math.sin(w0);
+    const alpha = sinW / (2 * q);
+
+    const a0 = 1 + alpha;
+    filter.b0 = ((1 - cosW) / 2) / a0;
+    filter.b1 = (1 - cosW) / a0;
+    filter.b2 = ((1 - cosW) / 2) / a0;
+    filter.a1 = (-2 * cosW) / a0;
+    filter.a2 = (1 - alpha) / a0;
+    return filter;
+  }
+
+  process(sample: number): number {
+    const y = this.b0 * sample + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2;
+    this.x2 = this.x1;
+    this.x1 = sample;
+    this.y2 = this.y1;
+    this.y1 = y;
+    return y;
+  }
+}
+
 // In-worker cancel flag
 let isCancelled = false;
 
@@ -232,7 +281,7 @@ addEventListener('message', async (event: MessageEvent) => {
 
     try {
       const length = leftChannel.length;
-      postMessage({ type: 'progress', progress: 10, stage: 'Analyzing Stereo Spectrum' });
+      postMessage({ type: 'progress', progress: 10, stage: 'Analyzing Audio Frequencies' });
 
       const vocalsLeft = new Float32Array(length);
       const vocalsRight = new Float32Array(length);
@@ -242,13 +291,20 @@ addEventListener('message', async (event: MessageEvent) => {
       const hasRight = rightChannel && rightChannel.length === length;
       const right = hasRight ? rightChannel : leftChannel;
 
-      // Processing in blocks of 4096 samples to yield progress and prevent blocking
+      // Vocal formant filters:
+      // High-pass at 130 Hz strips kick drums, sub-bass, and low rumble from vocals
+      const hpFilterL = BiquadFilter.createHighPass(sampleRate, 130, 0.707);
+      const hpFilterR = BiquadFilter.createHighPass(sampleRate, 130, 0.707);
+
+      // Low-pass at 5200 Hz strips cymbals, hi-hats, and synth sparkles from vocals
+      const lpFilterL = BiquadFilter.createLowPass(sampleRate, 5200, 0.707);
+      const lpFilterR = BiquadFilter.createLowPass(sampleRate, 5200, 0.707);
+
       const blockSize = 4096;
       const totalBlocks = Math.ceil(length / blockSize);
 
-      postMessage({ type: 'progress', progress: 20, stage: 'Isolating Vocal Frequencies' });
+      postMessage({ type: 'progress', progress: 20, stage: 'Removing Music & Isolating Vocals' });
 
-      // Mid-Side Spectral Decomposition Filter
       for (let b = 0; b < totalBlocks; b++) {
         if (isCancelled) return;
 
@@ -262,31 +318,35 @@ addEventListener('message', async (event: MessageEvent) => {
           const mid = 0.5 * (l + r);
           const side = 0.5 * (l - r);
 
-          // Center-Channel Correlation Weight
+          // Center-Channel vocal correlation
           const diff = Math.abs(l - r);
           const sum = Math.abs(l + r) + 1e-6;
           const centerRatio = Math.max(0, 1.0 - (diff / sum));
+          const vocalCoeff = Math.pow(centerRatio, 2.0);
 
-          // Soft nonlinear center masking
-          const vocalWeight = Math.pow(centerRatio, 1.6);
+          // Raw center vocal candidate
+          const rawVocal = mid * vocalCoeff;
 
-          // Vocal stem: Dominant center component
-          const vSample = mid * vocalWeight * 1.35;
-          vocalsLeft[i] = vSample;
-          vocalsRight[i] = vSample;
+          // Bandpass filter to isolate human voice range (130Hz - 5200Hz)
+          const filteredVocalL = lpFilterL.process(hpFilterL.process(rawVocal));
+          const filteredVocalR = lpFilterR.process(hpFilterR.process(rawVocal));
 
-          // Instrumental stem: Side stereo spread + residual accompaniment
-          instLeft[i] = (l - vSample) * 0.95 + (side * 0.25);
-          instRight[i] = (r - vSample) * 0.95 - (side * 0.25);
+          // Set isolated vocals
+          vocalsLeft[i] = filteredVocalL * 1.15;
+          vocalsRight[i] = filteredVocalR * 1.15;
+
+          // Remove vocals to create pristine Instrumental accompaniment:
+          // Subtract the filtered center vocal component from the original stereo signal
+          instLeft[i] = l - filteredVocalL * 0.98;
+          instRight[i] = r - filteredVocalR * 0.98;
         }
 
-        // Emit progress periodically
         if (b % 30 === 0 || b === totalBlocks - 1) {
           const pct = Math.min(75, Math.round(20 + (b / totalBlocks) * 55));
           postMessage({
             type: 'progress',
             progress: pct,
-            stage: `Processing Audio Frames (${Math.round((b / totalBlocks) * 100)}%)`
+            stage: `Filtering Stems (${Math.round((b / totalBlocks) * 100)}%)`
           });
         }
       }

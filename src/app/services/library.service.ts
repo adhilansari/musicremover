@@ -293,6 +293,67 @@ export class LibraryService {
   }
 
   /**
+   * Imports an audio file directly from device storage into PureStem Library.
+   */
+  async importFromDevice(file: File): Promise<SavedSong> {
+    const songId = `purestem-import-${Date.now()}`;
+    const cleanTitle = file.name.replace(/\.[^/.]+$/, '').trim();
+    const ext = (file.name.split('.').pop() || 'wav').toLowerCase() as OutputFormat;
+    const format = (['wav', 'mp3', 'flac', 'm4a', 'aac', 'ogg', 'opus'].includes(ext)) ? ext : 'wav';
+    const filename = `${songId}_original.${format}`;
+
+    await this.writeAudioFile(filename, file);
+
+    // Decode duration if possible
+    let duration = 0;
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      const arrayBuf = await file.arrayBuffer();
+      const buf = await ctx.decodeAudioData(arrayBuf);
+      duration = buf.duration;
+      await ctx.close();
+    } catch {
+      duration = 0;
+    }
+
+    const savedSong: SavedSong = {
+      id: songId,
+      title: cleanTitle,
+      sourceType: 'file',
+      duration,
+      format,
+      createdAt: Date.now(),
+      sizeBytes: file.size,
+      vocalsFilename: filename,
+      instrumentalFilename: filename
+    };
+
+    const db = await this.openDB();
+    const tx = db.transaction(this.storeName, 'readwrite');
+    tx.objectStore(this.storeName).put(savedSong);
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+
+    await this.loadSongs();
+    return savedSong;
+  }
+
+  /**
+   * Explicitly rescans and fetches all songs from device storage.
+   */
+  async refreshStorage(): Promise<SavedSong[]> {
+    this.isLoading.set(true);
+    try {
+      return await this.loadSongs();
+    } finally {
+      this.isLoading.set(false);
+    }
+  }
+
+  /**
    * Checks if a title is already saved in the library.
    */
   isAlreadySaved(title: string): boolean {
@@ -300,3 +361,4 @@ export class LibraryService {
     return this.songs().some(s => s.title.toLowerCase() === clean);
   }
 }
+

@@ -40,7 +40,7 @@ import { LibraryService } from '../../services/library.service';
                   Downloaded: <span class="text-white font-mono">{{ downloadSuccessNotice() }}</span>
                 </p>
                 <p class="text-[11px] text-emerald-400/80">
-                  Unwanted temporary files were safely removed from disk. In-memory audio remains ready for playback.
+                  ✓ Automatically saved to Device Library • Unwanted temporary server files removed.
                 </p>
               </div>
             </div>
@@ -498,16 +498,31 @@ export class ResultsComponent implements AfterViewInit {
     this.playerService.setVolume(type, val);
   }
 
-  private handleSuccessfulDownload(filename: string): void {
+  private async handleSuccessfulDownload(filename: string): Promise<void> {
     // Only after a successful download, immediately purge unwanted temporary server files
     this.sessionService.purgeServerJob();
     this.downloadSuccessNotice.set(filename);
+
+    // Automatically add to device library if not already saved
+    if (!this.isSavedToLibrary()) {
+      try {
+        const res = this.sessionService.separationResult();
+        if (res) {
+          await this.libraryService.saveSeparation(res, this.getBaseFilename());
+          this.isSavedToLibrary.set(true);
+        }
+      } catch (err) {
+        console.warn('Auto-save to library notice:', err);
+      }
+    }
+
     setTimeout(() => {
       if (this.downloadSuccessNotice() === filename) {
         this.downloadSuccessNotice.set(null);
       }
     }, 8000);
   }
+
 
   getBaseFilename(): string {
     const original = this.sessionService.separationResult()?.sourceFilename || 'PureStem Track';
