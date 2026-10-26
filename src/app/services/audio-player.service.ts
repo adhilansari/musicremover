@@ -97,6 +97,28 @@ export class AudioPlayerService {
     }
   }
 
+  switchTrackSource(type: 'vocals' | 'instrumental', newSrc: string): void {
+    const audio = this.audioElements.get(type);
+    if (!audio) return;
+    const wasPlaying = this.currentlyPlaying() === type;
+    audio.pause();
+    audio.src = newSrc;
+    audio.currentTime = 0;
+    if (type === 'vocals') {
+      this.vocalsCurrentTime.set(0);
+    } else {
+      this.instrumentalCurrentTime.set(0);
+    }
+    audio.load();
+    if (wasPlaying) {
+      audio.play().then(() => {
+        this.currentlyPlaying.set(type);
+      }).catch(() => {
+        this.currentlyPlaying.set(null);
+      });
+    }
+  }
+
   togglePlay(type: 'vocals' | 'instrumental'): void {
     const audio = this.audioElements.get(type);
     if (!audio) return;

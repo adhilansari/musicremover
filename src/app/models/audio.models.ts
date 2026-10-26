@@ -41,7 +41,7 @@ export interface YouTubeMetadata {
 }
 
 export interface AudioTrackResult {
-  trackType: 'vocals' | 'instrumental';
+  trackType: 'vocals' | 'vocals_trimmed' | 'instrumental';
   title: string;
   blobUrl: string;
   blob: Blob;
@@ -54,7 +54,11 @@ export interface SeparationResult {
   engine: ProcessingEngineType;
   sourceFilename: string;
   duration: number;
+  trimmedDuration?: number;
+  savedGapSeconds?: number;
+  hasTrimmedGaps?: boolean;
   vocals: AudioTrackResult;
+  vocalsTrimmed?: AudioTrackResult;
   instrumental: AudioTrackResult;
   zipBlobUrl?: string;
   zipBlob?: Blob;

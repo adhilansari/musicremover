@@ -1,4 +1,4 @@
-import { Component, inject, viewChild, ElementRef, AfterViewInit } from '@angular/core';
+import { Component, inject, viewChild, ElementRef, AfterViewInit, signal, computed } from '@angular/core';
 import { SessionService } from '../../services/session.service';
 import { AudioPlayerService } from '../../services/audio-player.service';
 import { DownloadService } from '../../services/download.service';
@@ -26,14 +26,14 @@ import { SourceValidationService } from '../../services/source-validation.servic
         </div>
 
         <!-- Hidden Native Audio Elements for Web Audio API binding -->
-        <audio #vocalsAudio [src]="result.vocals.blobUrl" preload="metadata"></audio>
+        <audio #vocalsAudio [src]="activeVocalsTrack()?.blobUrl || result.vocals.blobUrl" preload="metadata"></audio>
         <audio #instrumentalAudio [src]="result.instrumental.blobUrl" preload="metadata"></audio>
 
         <!-- Stems Grid (Side by side on desktop, stacked on mobile) -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
           
           <!-- CARD 1: Vocals Stem -->
-          <div class="rounded-3xl bg-zinc-900/80 border border-violet-500/30 p-6 sm:p-7 shadow-xl backdrop-blur-xl space-y-6 relative overflow-hidden group">
+          <div class="rounded-3xl bg-zinc-900/80 border border-violet-500/30 p-6 sm:p-7 shadow-xl backdrop-blur-xl space-y-5 relative overflow-hidden group">
             
             <div class="flex items-start justify-between gap-4">
               <div class="flex items-center gap-3.5">
@@ -64,6 +64,44 @@ import { SourceValidationService } from '../../services/source-validation.servic
               }
             </div>
 
+            <!-- Listening Mode Selector (Gap-Trimmed vs Original Timing) -->
+            @if (result.vocalsTrimmed) {
+              <div class="flex items-center p-1 bg-zinc-950/80 rounded-xl border border-zinc-800 text-xs">
+                <button
+                  type="button"
+                  (click)="setVocalsMode('trimmed')"
+                  class="flex-1 py-1.5 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-all"
+                  [class]="vocalsPlaybackMode() === 'trimmed' ? 'bg-violet-600 text-white shadow-sm font-semibold' : 'text-zinc-400 hover:text-zinc-200'">
+                  <svg class="h-3.5 w-3.5 text-amber-300" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                  </svg>
+                  Continuous Vocal (Gaps Trimmed)
+                </button>
+                <button
+                  type="button"
+                  (click)="setVocalsMode('original')"
+                  class="flex-1 py-1.5 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-all"
+                  [class]="vocalsPlaybackMode() === 'original' ? 'bg-zinc-800 text-white shadow-sm font-semibold' : 'text-zinc-400 hover:text-zinc-200'">
+                  <svg class="h-3.5 w-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                  </svg>
+                  Original Timing
+                </button>
+              </div>
+            }
+
+            <!-- Gap Trimming Smart Notice -->
+            @if (result.hasTrimmedGaps && vocalsPlaybackMode() === 'trimmed') {
+              <div class="rounded-xl bg-amber-500/10 border border-amber-500/20 px-3.5 py-2 flex items-center gap-2 text-xs text-amber-300/90">
+                <svg class="h-4 w-4 shrink-0 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>
+                </svg>
+                <span>
+                  Trimmed <strong>{{ result.savedGapSeconds }}s</strong> of long non-vocal pauses for a tight, seamless acapella listening experience.
+                </span>
+              </div>
+            }
+
             <!-- Interactive Player Controls -->
             <div class="space-y-3 bg-zinc-950/60 p-4 rounded-2xl border border-zinc-800/80">
               
@@ -91,7 +129,7 @@ import { SourceValidationService } from '../../services/source-validation.servic
                   <input
                     type="range"
                     min="0"
-                    [max]="playerService.vocalsDuration() || result.duration"
+                    [max]="playerService.vocalsDuration() || activeVocalsTrack()?.duration || result.duration"
                     [value]="playerService.vocalsCurrentTime()"
                     (input)="onSeek('vocals', $event)"
                     class="w-full"
@@ -99,7 +137,7 @@ import { SourceValidationService } from '../../services/source-validation.servic
                   
                   <div class="flex justify-between text-[11px] font-mono text-zinc-400 px-0.5">
                     <span>{{ validator.formatDuration(playerService.vocalsCurrentTime()) }}</span>
-                    <span>{{ validator.formatDuration(playerService.vocalsDuration() || result.duration) }}</span>
+                    <span>{{ validator.formatDuration(playerService.vocalsDuration() || activeVocalsTrack()?.duration || result.duration) }}</span>
                   </div>
                 </div>
               </div>
@@ -126,18 +164,33 @@ import { SourceValidationService } from '../../services/source-validation.servic
 
             </div>
 
-            <!-- Single Track Download Button -->
-            <button
-              type="button"
-              (click)="downloadVocals()"
-              class="w-full py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border border-zinc-700 hover:border-violet-500/50">
-              <svg class="h-4 w-4 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              <span>Download Vocals ({{ result.vocals.format.toUpperCase() }})</span>
-            </button>
+            <!-- Single Track Download Actions -->
+            <div class="space-y-2">
+              <button
+                type="button"
+                (click)="downloadActiveVocals()"
+                class="w-full py-3 px-4 rounded-xl bg-violet-600/80 hover:bg-violet-600 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border border-violet-500/50 shadow-md">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span>
+                  Download {{ (vocalsPlaybackMode() === 'trimmed' && result.vocalsTrimmed) ? 'Continuous Vocals' : 'Original Vocals' }} ({{ result.vocals.format.toUpperCase() }})
+                </span>
+              </button>
+
+              @if (result.vocalsTrimmed) {
+                <button
+                  type="button"
+                  (click)="downloadAlternateVocals()"
+                  class="w-full py-2 px-3 rounded-lg text-zinc-400 hover:text-zinc-200 text-xs flex items-center justify-center gap-1.5 transition-colors">
+                  <span>
+                    Also download {{ (vocalsPlaybackMode() === 'trimmed') ? 'Original Timing track' : 'Gap-Trimmed Continuous track' }}
+                  </span>
+                </button>
+              }
+            </div>
 
           </div>
 
@@ -300,6 +353,17 @@ export class ResultsComponent implements AfterViewInit {
 
   readonly Math = Math;
 
+  readonly vocalsPlaybackMode = signal<'trimmed' | 'original'>('trimmed');
+
+  readonly activeVocalsTrack = computed(() => {
+    const res = this.sessionService.separationResult();
+    if (!res) return null;
+    if (this.vocalsPlaybackMode() === 'trimmed' && res.vocalsTrimmed) {
+      return res.vocalsTrimmed;
+    }
+    return res.vocals;
+  });
+
   ngAfterViewInit(): void {
     const vAudio = this.vocalsAudioRef()?.nativeElement;
     const iAudio = this.instrumentalAudioRef()?.nativeElement;
@@ -309,6 +373,14 @@ export class ResultsComponent implements AfterViewInit {
     }
     if (iAudio) {
       this.playerService.registerPlayer('instrumental', iAudio);
+    }
+  }
+
+  setVocalsMode(mode: 'trimmed' | 'original'): void {
+    this.vocalsPlaybackMode.set(mode);
+    const track = this.activeVocalsTrack();
+    if (track) {
+      this.playerService.switchTrackSource('vocals', track.blobUrl);
     }
   }
 
@@ -328,11 +400,26 @@ export class ResultsComponent implements AfterViewInit {
     return idx !== -1 ? original.substring(0, idx) : original;
   }
 
-  downloadVocals(): void {
+  downloadActiveVocals(): void {
     const res = this.sessionService.separationResult();
     if (!res) return;
-    const filename = `${this.getBaseFilename()}-vocals.${res.vocals.format}`;
-    this.downloadService.downloadBlob(res.vocals.blob, filename);
+    const track = this.activeVocalsTrack() || res.vocals;
+    const isTrimmed = this.vocalsPlaybackMode() === 'trimmed' && !!res.vocalsTrimmed;
+    const suffix = isTrimmed ? 'vocals-continuous' : 'vocals-original';
+    const filename = `${this.getBaseFilename()}-${suffix}.${track.format}`;
+    this.downloadService.downloadBlob(track.blob, filename);
+  }
+
+  downloadAlternateVocals(): void {
+    const res = this.sessionService.separationResult();
+    if (!res || !res.vocalsTrimmed) return;
+    if (this.vocalsPlaybackMode() === 'trimmed') {
+      const filename = `${this.getBaseFilename()}-vocals-original.${res.vocals.format}`;
+      this.downloadService.downloadBlob(res.vocals.blob, filename);
+    } else {
+      const filename = `${this.getBaseFilename()}-vocals-continuous.${res.vocalsTrimmed.format}`;
+      this.downloadService.downloadBlob(res.vocalsTrimmed.blob, filename);
+    }
   }
 
   downloadInstrumental(): void {
@@ -349,7 +436,8 @@ export class ResultsComponent implements AfterViewInit {
       res.vocals,
       res.instrumental,
       this.getBaseFilename(),
-      res.zipBlob
+      res.zipBlob,
+      res.vocalsTrimmed
     );
   }
 

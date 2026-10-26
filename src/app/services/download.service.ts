@@ -51,7 +51,8 @@ export class DownloadService {
     vocals: AudioTrackResult,
     instrumental: AudioTrackResult,
     baseName: string,
-    existingZipBlob?: Blob
+    existingZipBlob?: Blob,
+    vocalsTrimmed?: AudioTrackResult
   ): Promise<Blob> {
     if (existingZipBlob) {
       await this.downloadBlob(existingZipBlob, `${baseName}-separated-tracks.zip`);
@@ -60,13 +61,19 @@ export class DownloadService {
 
     // Create client-side zip with JSZip
     const zip = new JSZip();
-    zip.file(`${baseName}-vocals.${vocals.format}`, vocals.blob);
+    zip.file(`${baseName}-vocals-original.${vocals.format}`, vocals.blob);
+    if (vocalsTrimmed) {
+      zip.file(`${baseName}-vocals-continuous-listening.${vocalsTrimmed.format}`, vocalsTrimmed.blob);
+    }
     zip.file(`${baseName}-instrumental.${instrumental.format}`, instrumental.blob);
     zip.file(
       'PURESTEM_INFO.txt',
-      `PureStem Audio Separation\n` +
+      `PureStem Audio Separation & Smart Gap Trimming\n` +
       `Source: ${baseName}\n` +
-      `Separated into pristine Vocals and Instrumental stems.\n` +
+      `Separated into pristine Vocals and Instrumental stems.\n\n` +
+      `- vocals-original: Original timing preserved.\n` +
+      `- vocals-continuous-listening: Long instrumental breaks trimmed for seamless vocal listening.\n` +
+      `- instrumental: Accompaniment with vocals removed.\n\n` +
       `Privacy Assurance: Audio processed temporarily. Never stored on server or cloud.\n`
     );
 

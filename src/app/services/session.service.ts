@@ -105,6 +105,9 @@ export class SessionService {
       if (currentResult.vocals?.blobUrl) {
         URL.revokeObjectURL(currentResult.vocals.blobUrl);
       }
+      if (currentResult.vocalsTrimmed?.blobUrl) {
+        URL.revokeObjectURL(currentResult.vocalsTrimmed.blobUrl);
+      }
       if (currentResult.instrumental?.blobUrl) {
         URL.revokeObjectURL(currentResult.instrumental.blobUrl);
       }

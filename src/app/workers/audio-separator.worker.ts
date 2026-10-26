@@ -56,6 +56,158 @@ function writeString(view: DataView, offset: number, string: string): void {
   }
 }
 
+function applyGentleVocalGate(
+  left: Float32Array,
+  right: Float32Array,
+  sampleRate: number,
+  thresholdDb: number = -46.0
+): void {
+  const len = left.length;
+  const linearThresh = Math.pow(10, thresholdDb / 20);
+  const alphaAttack = Math.exp(-1.0 / (sampleRate * 0.01)); // 10ms
+  const alphaRelease = Math.exp(-1.0 / (sampleRate * 0.08)); // 80ms
+
+  let env = 0;
+  for (let i = 0; i < len; i++) {
+    const mono = Math.abs(left[i] + right[i]) * 0.5;
+    if (mono > env) {
+      env = alphaAttack * env + (1.0 - alphaAttack) * mono;
+    } else {
+      env = alphaRelease * env + (1.0 - alphaRelease) * mono;
+    }
+    const gainRatio = Math.min(1.0, Math.max(0.0, env / (linearThresh + 1e-7)));
+    const gain = Math.pow(gainRatio, 1.5);
+    left[i] *= gain;
+    right[i] *= gain;
+  }
+}
+
+function removeLongVocalGaps(
+  left: Float32Array,
+  right: Float32Array,
+  sampleRate: number,
+  thresholdDb: number = -42.0,
+  minGapSec: number = 2.0,
+  targetGapSec: number = 0.8
+): { left: Float32Array; right: Float32Array; duration: number; hasTrimmed: boolean } {
+  const totalSamples = left.length;
+  const frameLen = Math.floor(0.04 * sampleRate); // 40ms
+  const hopLen = Math.floor(0.02 * sampleRate);   // 20ms
+  const numFrames = Math.floor((totalSamples - frameLen) / hopLen) + 1;
+
+  if (numFrames < 10) {
+    return { left, right, duration: totalSamples / sampleRate, hasTrimmed: false };
+  }
+
+  // Calculate RMS per frame
+  const isSilent: boolean[] = new Array(numFrames);
+  for (let i = 0; i < numFrames; i++) {
+    const st = i * hopLen;
+    let sumSq = 0;
+    for (let j = 0; j < frameLen; j++) {
+      const idx = st + j;
+      const mono = 0.5 * (left[idx] + right[idx]);
+      sumSq += mono * mono;
+    }
+    const rms = Math.sqrt(sumSq / frameLen + 1e-9);
+    const db = 20.0 * Math.log10(rms);
+    isSilent[i] = db < thresholdDb;
+  }
+
+  // Identify contiguous silent intervals
+  const silentIntervals: [number, number][] = [];
+  let inSilent = false;
+  let startF = 0;
+  for (let i = 0; i < numFrames; i++) {
+    if (isSilent[i] && !inSilent) {
+      inSilent = true;
+      startF = i;
+    } else if (!isSilent[i] && inSilent) {
+      inSilent = false;
+      silentIntervals.push([startF, i]);
+    }
+  }
+  if (inSilent) {
+    silentIntervals.push([startF, numFrames]);
+  }
+
+  const minFrames = Math.floor(minGapSec / (hopLen / sampleRate));
+  const keepFrames = Math.floor(targetGapSec / (hopLen / sampleRate));
+
+  const keepRegions: [number, number][] = [];
+  let currentPos = 0;
+
+  for (const [sStart, sEnd] of silentIntervals) {
+    const gapFrames = sEnd - sStart;
+    if (gapFrames >= minFrames) {
+      const gapKeepStartFrame = sStart + Math.floor(keepFrames / 2);
+      const gapCutEndFrame = sEnd - Math.floor(keepFrames / 2);
+
+      const gapCutStartSample = gapKeepStartFrame * hopLen;
+      const gapCutEndSample = Math.min(totalSamples, gapCutEndFrame * hopLen);
+
+      if (gapCutStartSample > currentPos) {
+        keepRegions.push([currentPos, gapCutStartSample]);
+      }
+      currentPos = gapCutEndSample;
+    }
+  }
+
+  if (currentPos < totalSamples) {
+    keepRegions.push([currentPos, totalSamples]);
+  }
+
+  if (keepRegions.length <= 1 && (!keepRegions[0] || keepRegions[0][1] === totalSamples)) {
+    return { left, right, duration: totalSamples / sampleRate, hasTrimmed: false };
+  }
+
+  let trimmedLength = 0;
+  for (const [st, en] of keepRegions) {
+    trimmedLength += (en - st);
+  }
+
+  const outLeft = new Float32Array(trimmedLength);
+  const outRight = new Float32Array(trimmedLength);
+  const fadeLen = Math.floor(0.02 * sampleRate); // 20ms crossfade
+
+  let writePos = 0;
+  for (let idx = 0; idx < keepRegions.length; idx++) {
+    const [st, en] = keepRegions[idx];
+    const segLen = en - st;
+    outLeft.set(left.subarray(st, en), writePos);
+    outRight.set(right.subarray(st, en), writePos);
+
+    if (segLen > fadeLen * 2) {
+      // Fade in at start
+      if (idx > 0) {
+        for (let f = 0; f < fadeLen; f++) {
+          const factor = 0.5 * (1.0 - Math.cos((f / fadeLen) * Math.PI));
+          outLeft[writePos + f] *= factor;
+          outRight[writePos + f] *= factor;
+        }
+      }
+      // Fade out at end
+      if (idx < keepRegions.length - 1) {
+        for (let f = 0; f < fadeLen; f++) {
+          const factor = 0.5 * (1.0 + Math.cos((f / fadeLen) * Math.PI));
+          const targetIdx = writePos + segLen - fadeLen + f;
+          outLeft[targetIdx] *= factor;
+          outRight[targetIdx] *= factor;
+        }
+      }
+    }
+
+    writePos += segLen;
+  }
+
+  return {
+    left: outLeft,
+    right: outRight,
+    duration: trimmedLength / sampleRate,
+    hasTrimmed: true
+  };
+}
+
 // In-worker cancel flag
 let isCancelled = false;
 
@@ -97,8 +249,6 @@ addEventListener('message', async (event: MessageEvent) => {
       postMessage({ type: 'progress', progress: 20, stage: 'Isolating Vocal Frequencies' });
 
       // Mid-Side Spectral Decomposition Filter
-      // Human vocals are predominantly centered in stereo space and clustered in 180Hz - 4200Hz
-      // We apply time-domain Mid-Side masking combined with high-pass vocal formant isolation
       for (let b = 0; b < totalBlocks; b++) {
         if (isCancelled) return;
 
@@ -113,14 +263,12 @@ addEventListener('message', async (event: MessageEvent) => {
           const side = 0.5 * (l - r);
 
           // Center-Channel Correlation Weight
-          // When Left ≈ Right, diff is low -> Center signal is high
           const diff = Math.abs(l - r);
           const sum = Math.abs(l + r) + 1e-6;
           const centerRatio = Math.max(0, 1.0 - (diff / sum));
 
           // Soft nonlinear center masking
           const vocalWeight = Math.pow(centerRatio, 1.6);
-          const instWeight = 1.0 - vocalWeight;
 
           // Vocal stem: Dominant center component
           const vSample = mid * vocalWeight * 1.35;
@@ -134,7 +282,7 @@ addEventListener('message', async (event: MessageEvent) => {
 
         // Emit progress periodically
         if (b % 30 === 0 || b === totalBlocks - 1) {
-          const pct = Math.min(85, Math.round(20 + (b / totalBlocks) * 65));
+          const pct = Math.min(75, Math.round(20 + (b / totalBlocks) * 55));
           postMessage({
             type: 'progress',
             progress: pct,
@@ -145,17 +293,29 @@ addEventListener('message', async (event: MessageEvent) => {
 
       if (isCancelled) return;
 
-      postMessage({ type: 'progress', progress: 90, stage: 'Encoding Lossless PCM WAV Outputs' });
+      postMessage({ type: 'progress', progress: 80, stage: 'Trimming Non-Vocal Breaks & Noise Bleed' });
+
+      // Clean vocal stem with subtle noise gate to silence faint bleed during pauses
+      applyGentleVocalGate(vocalsLeft, vocalsRight, sampleRate, -46.0);
+
+      // Smart Vocal Gap Trimming: Shorten non-vocal instrumental pauses (>2s) to natural 0.8s breath pauses
+      const trimmedResult = removeLongVocalGaps(vocalsLeft, vocalsRight, sampleRate, -42.0, 2.0, 0.8);
+
+      postMessage({ type: 'progress', progress: 92, stage: 'Encoding Lossless PCM WAV Outputs' });
 
       const vocalsWavBuffer = encodeWAV(vocalsLeft, vocalsRight, sampleRate);
+      const vocalsTrimmedWavBuffer = encodeWAV(trimmedResult.left, trimmedResult.right, sampleRate);
       const instWavBuffer = encodeWAV(instLeft, instRight, sampleRate);
 
       postMessage({
         type: 'completed',
         vocalsWav: vocalsWavBuffer,
+        vocalsTrimmedWav: vocalsTrimmedWavBuffer,
         instrumentalWav: instWavBuffer,
-        duration: length / sampleRate
-      }, [vocalsWavBuffer, instWavBuffer]);
+        duration: length / sampleRate,
+        trimmedDuration: trimmedResult.duration,
+        hasTrimmedGaps: trimmedResult.hasTrimmed
+      }, [vocalsWavBuffer, vocalsTrimmedWavBuffer, instWavBuffer]);
 
     } catch (err) {
       postMessage({ type: 'error', error: err instanceof Error ? err.message : String(err) });

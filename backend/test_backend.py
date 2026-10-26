@@ -81,6 +81,10 @@ class TestBackend(unittest.TestCase):
         self.assertGreater(len(vocals_res.content), 1000)
         self.assertIn("no-store", vocals_res.headers["cache-control"])
 
+        vocals_trimmed_res = client.get(f"/api/jobs/{job_id}/stream/vocals_trimmed?format=wav")
+        self.assertEqual(vocals_trimmed_res.status_code, 200)
+        self.assertEqual(vocals_trimmed_res.headers["content-type"], "audio/wav")
+
         inst_res = client.get(f"/api/jobs/{job_id}/stream/instrumental?format=wav")
         self.assertEqual(inst_res.status_code, 200)
         self.assertEqual(inst_res.headers["content-type"], "audio/wav")

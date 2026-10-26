@@ -258,6 +258,24 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
 
         </div>
 
+        <!-- Smart Vocal Gap Trimming Feature Callout -->
+        <div class="rounded-xl bg-violet-500/10 border border-violet-500/20 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
+          <div class="flex items-center gap-2.5 text-zinc-300">
+            <div class="h-6 w-6 rounded-lg bg-violet-500/20 text-violet-300 flex items-center justify-center shrink-0">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+              </svg>
+            </div>
+            <div>
+              <span class="font-semibold text-white">Smart Vocal Gap Trimming</span>
+              <p class="text-[11px] text-zinc-400">Trims long instrumental breaks in the vocal stem into smooth 0.8s breath pauses for continuous listening.</p>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold shrink-0">
+            Auto-Enhanced
+          </span>
+        </div>
+
         <!-- Validation or Session Error Banner -->
         @if (validationError() || sessionService.sessionError()) {
           <div class="rounded-xl bg-red-500/10 border border-red-500/30 p-3.5 text-xs text-red-300 flex items-center gap-2.5">

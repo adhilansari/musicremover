@@ -25,6 +25,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse, JSONResponse
 from pydantic import BaseModel
 
+from backend.audio_utils import remove_long_vocal_gaps, apply_gentle_vocal_gate
+
 # Initialize FastAPI
 app = FastAPI(
     title="PureStem Audio Engine",
@@ -179,11 +181,15 @@ class JobStatusResponse(BaseModel):
     progress: int
     stage: str
     duration: Optional[float] = None
+    trimmed_duration: Optional[float] = None
+    has_trimmed_gaps: bool = False
     error: Optional[str] = None
     vocals_wav_available: bool = False
     instrumental_wav_available: bool = False
     vocals_mp3_available: bool = False
     instrumental_mp3_available: bool = False
+    vocals_trimmed_wav_available: bool = False
+    vocals_trimmed_mp3_available: bool = False
     zip_available: bool = False
 
 @app.get("/api/jobs/{job_id}", response_model=JobStatusResponse)
@@ -200,11 +206,15 @@ def get_job_status(job_id: str):
         progress=job.get("progress", 0),
         stage=job.get("stage", "Processing"),
         duration=job.get("duration"),
+        trimmed_duration=job.get("trimmed_duration"),
+        has_trimmed_gaps=job.get("has_trimmed_gaps", False),
         error=job.get("error"),
         vocals_wav_available=(job_dir / "vocals.wav").exists(),
         instrumental_wav_available=(job_dir / "instrumental.wav").exists(),
         vocals_mp3_available=(job_dir / "vocals.mp3").exists(),
         instrumental_mp3_available=(job_dir / "instrumental.mp3").exists(),
+        vocals_trimmed_wav_available=(job_dir / "vocals_trimmed.wav").exists(),
+        vocals_trimmed_mp3_available=(job_dir / "vocals_trimmed.mp3").exists(),
         zip_available=(job_dir / "tracks.zip").exists()
     )
 
@@ -283,11 +293,35 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
         instrumental_indices = [i for i, name in enumerate(model.sources) if name != "vocals"]
         instrumental_tensor = sources[instrumental_indices].sum(dim=0)
 
+        # 1. Clean vocal stem with subtle noise gate to silence faint bleed during pauses
+        vocals_clean_tensor = apply_gentle_vocal_gate(vocals_tensor, sample_rate=model.samplerate)
+
+        # 2. Smart Vocal Gap Trimming: Shorten non-vocal instrumental pauses (>2s) to natural 0.8s breath pauses
+        vocals_trimmed_tensor = remove_long_vocal_gaps(
+            vocals_clean_tensor,
+            sample_rate=model.samplerate,
+            threshold_db=-42.0,
+            min_gap_sec=2.0,
+            target_gap_sec=0.8
+        )
+
+        orig_dur = round(vocals_tensor.shape[-1] / model.samplerate, 2)
+        trim_dur = round(vocals_trimmed_tensor.shape[-1] / model.samplerate, 2)
+        has_trimmed = trim_dur < (orig_dur - 0.5)
+
+        with jobs_lock:
+            if job_id in jobs:
+                jobs[job_id]["duration"] = orig_dur
+                jobs[job_id]["trimmed_duration"] = trim_dur
+                jobs[job_id]["has_trimmed_gaps"] = has_trimmed
+
         # Save WAV files
         vocals_wav_path = job_dir / "vocals.wav"
+        vocals_trimmed_wav_path = job_dir / "vocals_trimmed.wav"
         instrumental_wav_path = job_dir / "instrumental.wav"
 
-        demucs.audio.save_audio(vocals_tensor, vocals_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
+        demucs.audio.save_audio(vocals_clean_tensor, vocals_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
+        demucs.audio.save_audio(vocals_trimmed_tensor, vocals_trimmed_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
         demucs.audio.save_audio(instrumental_tensor, instrumental_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
 
         with jobs_lock:
@@ -298,6 +332,7 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
 
         # Encode MP3 versions using ffmpeg
         vocals_mp3_path = job_dir / "vocals.mp3"
+        vocals_trimmed_mp3_path = job_dir / "vocals_trimmed.mp3"
         instrumental_mp3_path = job_dir / "instrumental.mp3"
 
         import subprocess
@@ -307,27 +342,35 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
         )
         subprocess.run(
+            ["ffmpeg", "-y", "-i", str(vocals_trimmed_wav_path), "-b:a", "320k", str(vocals_trimmed_mp3_path)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
+        )
+        subprocess.run(
             ["ffmpeg", "-y", "-i", str(instrumental_wav_path), "-b:a", "320k", str(instrumental_mp3_path)],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
         )
 
-        # Create ZIP bundle with both tracks
+        # Create ZIP bundle with tracks
         import zipfile
         zip_path = job_dir / "tracks.zip"
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-            zf.write(vocals_wav_path, arcname="vocals.wav")
+            zf.write(vocals_wav_path, arcname="vocals_original.wav")
+            zf.write(vocals_trimmed_wav_path, arcname="vocals_tight_continuous.wav")
             zf.write(instrumental_wav_path, arcname="instrumental.wav")
             if vocals_mp3_path.exists():
-                zf.write(vocals_mp3_path, arcname="vocals.mp3")
+                zf.write(vocals_mp3_path, arcname="vocals_original.mp3")
+            if vocals_trimmed_mp3_path.exists():
+                zf.write(vocals_trimmed_mp3_path, arcname="vocals_tight_continuous.mp3")
             if instrumental_mp3_path.exists():
                 zf.write(instrumental_mp3_path, arcname="instrumental.mp3")
             
             manifest_info = (
-                "PureStem Audio Separation\n"
-                "-------------------------\n"
-                "Generated with HTDemucs AI Music Remover.\n"
-                "Vocals: Isolated vocal track.\n"
-                "Instrumental: Accompaniment with vocals removed.\n"
+                "PureStem Audio Separation & Smart Gap Trimming\n"
+                "----------------------------------------------\n"
+                "Generated with HTDemucs AI Music Remover.\n\n"
+                "- vocals_original: Isolated vocal stem retaining original timing.\n"
+                "- vocals_tight_continuous: Long instrumental pauses (>2s) trimmed to 0.8s breath pauses for seamless vocal listening.\n"
+                "- instrumental: Full accompaniment with vocals completely removed.\n\n"
                 "Privacy Notice: Source audio was processed temporarily and immediately purged.\n"
             )
             zf.writestr("README_PURESTEM.txt", manifest_info)
@@ -424,9 +467,20 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str):
 
         import yt_dlp
         out_template = str(job_dir / "input.%(ext)s")
+        
+        # Configure multiple player clients (android/ios/mweb) to bypass YouTube SABR/403 bot blocks
         ydl_opts = {
-            'format': 'bestaudio/best',
+            'format': 'bestaudio/best[ext=m4a]/best',
             'outtmpl': out_template,
+            'extractor_args': {
+                'youtube': {
+                    'player_client': ['android', 'ios', 'mweb', 'web']
+                }
+            },
+            'http_headers': {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
+                'Accept-Language': 'en-US,en;q=0.9',
+            },
             'postprocessors': [{
                 'key': 'FFmpegExtractAudio',
                 'preferredcodec': 'wav',
@@ -435,9 +489,16 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str):
             'no_warnings': True,
         }
 
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(youtube_url, download=True)
-            clean_title = info.get('title', 'YouTube Song')
+        try:
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(youtube_url, download=True)
+                clean_title = info.get('title', 'YouTube Song')
+        except Exception as yt_err:
+            # Fallback retry with mweb/ios client if android gave error
+            ydl_opts['extractor_args']['youtube']['player_client'] = ['ios', 'mweb']
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(youtube_url, download=True)
+                clean_title = info.get('title', 'YouTube Song')
 
         with jobs_lock:
             if job_id in jobs:
@@ -458,11 +519,17 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str):
         process_separation_sync(job_id, input_wav)
 
     except Exception as e:
-        print(f"[YouTube Processing Error for {job_id}]: {e}", file=sys.stderr)
+        err_msg = str(e)
+        if "403" in err_msg or "Forbidden" in err_msg:
+            friendly_err = "YouTube temporarily blocked stream extraction (HTTP 403 Forbidden). Please upload your audio file directly in the 'Direct Audio Upload' tab."
+        else:
+            friendly_err = f"YouTube processing failed: {err_msg}"
+
+        print(f"[YouTube Processing Error for {job_id}]: {friendly_err}", file=sys.stderr)
         with jobs_lock:
             if job_id in jobs:
                 jobs[job_id]["status"] = "failed"
-                jobs[job_id]["error"] = f"YouTube processing failed: {e}"
+                jobs[job_id]["error"] = friendly_err
                 jobs[job_id]["stage"] = "Failed"
 
 @app.post("/api/jobs/youtube")
@@ -496,9 +563,9 @@ async def create_youtube_separation_job(req: YouTubeSeparationRequest):
 
 
 @app.get("/api/jobs/{job_id}/stream/{track_type}")
-def stream_track(job_id: str, track_type: str, format: str = "wav"):
+def stream_track(job_id: str, track_type: str, format: str = "wav", trimmed: bool = False):
     """
-    Streams the separated audio track (vocals or instrumental).
+    Streams the separated audio track (vocals, vocals_trimmed, or instrumental).
     Includes headers to prevent browser caching of private audio.
     """
     with jobs_lock:
@@ -510,9 +577,13 @@ def stream_track(job_id: str, track_type: str, format: str = "wav"):
     ext = "mp3" if format.lower() == "mp3" else "wav"
     media_type = "audio/mpeg" if ext == "mp3" else "audio/wav"
 
-    if track_type == "vocals":
-        file_path = job_dir / f"vocals.{ext}"
-        filename = f"purestem-vocals.{ext}"
+    if track_type in ("vocals", "vocals_trimmed"):
+        use_trimmed = (track_type == "vocals_trimmed" or trimmed)
+        target_name = "vocals_trimmed" if use_trimmed else "vocals"
+        file_path = job_dir / f"{target_name}.{ext}"
+        if not file_path.exists():
+            file_path = job_dir / f"vocals.{ext}"
+        filename = f"purestem-{target_name}.{ext}"
     elif track_type == "instrumental":
         file_path = job_dir / f"instrumental.{ext}"
         filename = f"purestem-instrumental.{ext}"
@@ -521,7 +592,7 @@ def stream_track(job_id: str, track_type: str, format: str = "wav"):
         filename = "purestem-separated-tracks.zip"
         media_type = "application/zip"
     else:
-        raise HTTPException(status_code=400, detail="Invalid track type. Choose 'vocals', 'instrumental', or 'zip'.")
+        raise HTTPException(status_code=400, detail="Invalid track type. Choose 'vocals', 'vocals_trimmed', 'instrumental', or 'zip'.")
 
     if not file_path.exists():
         raise HTTPException(status_code=404, detail=f"File for {track_type} ({ext}) not found")

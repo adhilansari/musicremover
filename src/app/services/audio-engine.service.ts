@@ -155,9 +155,20 @@ export class AudioEngineService {
             this.clearPolling();
             this.currentStage.set('Downloading Pristine Stems');
 
-            // Fetch vocals blob
+            // Fetch vocals blob (original timing)
             const vocalsRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}/stream/vocals?format=${format}`);
             const vocalsBlob = await vocalsRes.blob();
+
+            // Fetch vocals_trimmed blob (gap-trimmed for continuous singing)
+            let vocalsTrimmedBlob: Blob | undefined;
+            let vocalsTrimmedUrl: string | undefined;
+            try {
+              const trimmedRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}/stream/vocals_trimmed?format=${format}`);
+              if (trimmedRes.ok) {
+                vocalsTrimmedBlob = await trimmedRes.blob();
+                vocalsTrimmedUrl = URL.createObjectURL(vocalsTrimmedBlob);
+              }
+            } catch {}
 
             // Fetch instrumental blob
             const instRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}/stream/instrumental?format=${format}`);
@@ -177,6 +188,9 @@ export class AudioEngineService {
             const zipUrl = zipBlob ? URL.createObjectURL(zipBlob) : undefined;
 
             const durationSec = job.duration || (Date.now() - startTime) / 1000;
+            const trimmedDurationSec = job.trimmed_duration || durationSec;
+            const hasTrimmedGaps = job.has_trimmed_gaps || (durationSec - trimmedDurationSec > 1.0);
+            const savedGapSeconds = Math.max(0, Math.round(durationSec - trimmedDurationSec));
             const displayName = job.filename || fallbackName;
 
             const result: SeparationResult = {
@@ -184,14 +198,25 @@ export class AudioEngineService {
               engine: 'local-ai',
               sourceFilename: displayName,
               duration: durationSec,
+              trimmedDuration: trimmedDurationSec,
+              savedGapSeconds,
+              hasTrimmedGaps,
               vocals: {
                 trackType: 'vocals',
-                title: `${this.stripExtension(displayName)} — Vocals`,
+                title: `${this.stripExtension(displayName)} — Vocals (Original Timing)`,
                 blobUrl: vocalsUrl,
                 blob: vocalsBlob,
                 format,
                 duration: durationSec
               },
+              vocalsTrimmed: (vocalsTrimmedBlob && vocalsTrimmedUrl) ? {
+                trackType: 'vocals_trimmed',
+                title: `${this.stripExtension(displayName)} — Vocals (Gap-Trimmed)`,
+                blobUrl: vocalsTrimmedUrl,
+                blob: vocalsTrimmedBlob,
+                format,
+                duration: trimmedDurationSec
+              } : undefined,
               instrumental: {
                 trackType: 'instrumental',
                 title: `${this.stripExtension(displayName)} — Instrumental`,
@@ -271,24 +296,41 @@ export class AudioEngineService {
             this.currentStage.set(data.stage);
           } else if (data.type === 'completed') {
             const vocalsBlob = new Blob([data.vocalsWav], { type: 'audio/wav' });
+            const vocalsTrimmedBlob = data.vocalsTrimmedWav ? new Blob([data.vocalsTrimmedWav], { type: 'audio/wav' }) : undefined;
             const instBlob = new Blob([data.instrumentalWav], { type: 'audio/wav' });
 
             const vocalsUrl = URL.createObjectURL(vocalsBlob);
+            const vocalsTrimmedUrl = vocalsTrimmedBlob ? URL.createObjectURL(vocalsTrimmedBlob) : undefined;
             const instUrl = URL.createObjectURL(instBlob);
+
+            const trimmedDur = data.trimmedDuration || duration;
+            const hasTrimmed = data.hasTrimmedGaps || (duration - trimmedDur > 1.0);
+            const savedSec = Math.max(0, Math.round(duration - trimmedDur));
 
             const result: SeparationResult = {
               jobId: `browser-${Date.now()}`,
               engine: 'in-browser',
               sourceFilename: file.name,
               duration: duration,
+              trimmedDuration: trimmedDur,
+              savedGapSeconds: savedSec,
+              hasTrimmedGaps: hasTrimmed,
               vocals: {
                 trackType: 'vocals',
-                title: `${this.stripExtension(file.name)} — Vocals`,
+                title: `${this.stripExtension(file.name)} — Vocals (Original Timing)`,
                 blobUrl: vocalsUrl,
                 blob: vocalsBlob,
                 format: 'wav',
                 duration
               },
+              vocalsTrimmed: (vocalsTrimmedBlob && vocalsTrimmedUrl) ? {
+                trackType: 'vocals_trimmed',
+                title: `${this.stripExtension(file.name)} — Vocals (Gap-Trimmed)`,
+                blobUrl: vocalsTrimmedUrl,
+                blob: vocalsTrimmedBlob,
+                format: 'wav',
+                duration: trimmedDur
+              } : undefined,
               instrumental: {
                 trackType: 'instrumental',
                 title: `${this.stripExtension(file.name)} — Instrumental`,
