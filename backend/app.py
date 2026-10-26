@@ -499,14 +499,29 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
             cookie_file = job_dir / "yt_cookies.txt"
             cookie_file.write_text(raw_text, encoding="utf-8")
             cookie_path = str(cookie_file)
+        elif Path("/etc/secrets/www.youtube.com_cookies.txt").exists():
+            cookie_path = "/etc/secrets/www.youtube.com_cookies.txt"
         elif Path("/etc/secrets/cookies.txt").exists():
             cookie_path = "/etc/secrets/cookies.txt"
         elif Path("/etc/secrets/yt_cookies.txt").exists():
             cookie_path = "/etc/secrets/yt_cookies.txt"
+        elif Path("/etc/secrets").is_dir() and list(Path("/etc/secrets").glob("*cookie*.txt")):
+            cookie_path = str(next(Path("/etc/secrets").glob("*cookie*.txt")))
+        elif Path("/etc/secrets").is_dir() and list(Path("/etc/secrets").glob("*.txt")):
+            cookie_path = str(next(Path("/etc/secrets").glob("*.txt")))
+        elif (Path(__file__).parent / "www.youtube.com_cookies.txt").exists():
+            cookie_path = str(Path(__file__).parent / "www.youtube.com_cookies.txt")
+        elif (Path.cwd() / "www.youtube.com_cookies.txt").exists():
+            cookie_path = str(Path.cwd() / "www.youtube.com_cookies.txt")
         elif (Path(__file__).parent / "cookies.txt").exists():
             cookie_path = str(Path(__file__).parent / "cookies.txt")
         elif (Path.cwd() / "cookies.txt").exists():
             cookie_path = str(Path.cwd() / "cookies.txt")
+
+        if cookie_path:
+            logger.info(f"Loaded YouTube authentication cookies from: {cookie_path}")
+        else:
+            logger.info("No YouTube cookies detected; proceeding with public client fallback")
 
         # Configure multiple player clients (tv_embedded/ios/mweb/android) to bypass YouTube SABR/403 bot blocks
         ydl_opts = {
