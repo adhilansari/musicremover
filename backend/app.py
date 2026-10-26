@@ -25,7 +25,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse, JSONResponse
 from pydantic import BaseModel
 
-from backend.audio_utils import remove_long_vocal_gaps, apply_gentle_vocal_gate
+try:
+    from backend.audio_utils import remove_long_vocal_gaps, apply_gentle_vocal_gate
+except ImportError:
+    from audio_utils import remove_long_vocal_gaps, apply_gentle_vocal_gate
 
 # Initialize FastAPI
 app = FastAPI(
@@ -668,5 +671,8 @@ def cancel_and_cleanup_job(job_id: str):
     return {"message": "Job cancelled and temporary files purged.", "job_id": job_id}
 
 if __name__ == "__main__":
+    import os
     import uvicorn
-    uvicorn.run("backend.app:app", host="127.0.0.1", port=8000, reload=False)
+    host = os.environ.get("HOST", "0.0.0.0")
+    port = int(os.environ.get("PORT", "8000"))
+    uvicorn.run(app, host=host, port=port, reload=False)

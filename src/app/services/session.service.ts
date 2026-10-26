@@ -109,7 +109,7 @@ export class SessionService {
     const currentResult = this.separationResult();
     if (currentResult && currentResult.engine === 'local-ai' && currentResult.jobId) {
       try {
-        await fetch(`http://127.0.0.1:8000/api/jobs/${currentResult.jobId}/cleanup`, {
+        await fetch(`${this.audioEngine.backendApiUrl}/api/jobs/${currentResult.jobId}/cleanup`, {
           method: 'POST',
           keepalive: true
         });
@@ -152,7 +152,7 @@ export class SessionService {
       }
       // Request backend cleanup if was processed on server
       if (currentResult.engine === 'local-ai' && currentResult.jobId && !isUnloading) {
-        fetch(`http://127.0.0.1:8000/api/jobs/${currentResult.jobId}`, {
+        fetch(`${this.audioEngine.backendApiUrl}/api/jobs/${currentResult.jobId}`, {
           method: 'DELETE',
           keepalive: true
         }).catch(() => {});

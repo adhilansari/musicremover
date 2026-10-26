@@ -228,7 +228,19 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
 
           <!-- Engine Mode Selection -->
           <div class="space-y-1.5">
-            <label class="block font-medium text-zinc-300">Processing Engine</label>
+            <div class="flex items-center justify-between">
+              <label class="block font-medium text-zinc-300">Processing Engine</label>
+              <button
+                type="button"
+                (click)="toggleServerSettings()"
+                class="text-[11px] text-violet-400 hover:text-violet-300 flex items-center gap-1 cursor-pointer transition-colors"
+                title="Configure backend server URL">
+                <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+                <span>Server URL</span>
+              </button>
+            </div>
             <div class="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -250,6 +262,44 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
           </div>
 
         </div>
+
+        @if (showServerSettings()) {
+          <div class="rounded-2xl bg-zinc-950/90 border border-violet-500/30 p-4 space-y-3 animate-fade-in text-xs shadow-xl">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-zinc-200 flex items-center gap-1.5">
+                <span class="h-2 w-2 rounded-full" [class]="engineService.backendHealth().isAvailable ? 'bg-emerald-400' : 'bg-zinc-500'"></span>
+                Backend Server Config
+              </span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded-full" [class]="engineService.backendHealth().isAvailable ? 'bg-emerald-500/20 text-emerald-300' : 'bg-zinc-800 text-zinc-400'">
+                {{ engineService.backendHealth().isAvailable ? '● Connected' : '○ Offline / Unreachable' }}
+              </span>
+            </div>
+            <div class="flex items-center gap-2">
+              <input
+                type="url"
+                [value]="backendUrlInput()"
+                (input)="backendUrlInput.set($any($event.target).value)"
+                placeholder="e.g. https://your-app.hf.space or http://127.0.0.1:8000"
+                class="flex-1 px-3 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500 text-xs focus:outline-none focus:border-violet-500 font-mono" />
+              <button
+                type="button"
+                (click)="saveBackendUrl()"
+                class="px-3.5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-xs transition-colors shrink-0 cursor-pointer shadow-md">
+                Connect
+              </button>
+              <button
+                type="button"
+                (click)="resetBackendUrl()"
+                class="px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white text-xs transition-colors shrink-0 cursor-pointer"
+                title="Reset to default URL">
+                Reset
+              </button>
+            </div>
+            <p class="text-[11px] text-zinc-400 leading-relaxed">
+              When hosting on Vercel, connect to a free backend: <strong>Hugging Face Spaces</strong> (16GB RAM), <strong>Cloudflare Tunnel</strong>, or local <code>http://127.0.0.1:8000</code>.
+            </p>
+          </div>
+        }
 
         <!-- Smart Vocal Gap Trimming Feature Callout -->
         <div class="rounded-xl bg-violet-500/10 border border-violet-500/20 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
@@ -308,6 +358,10 @@ export class UploadComponent {
   readonly activeTab = signal<'upload' | 'youtube'>('upload');
   readonly isDragging = signal<boolean>(false);
   readonly validationError = signal<string | null>(null);
+
+  // Backend server configuration
+  readonly showServerSettings = signal<boolean>(false);
+  readonly backendUrlInput = signal<string>(this.engineService.backendApiUrl);
 
   // YouTube source state
   readonly youtubeInputUrl = signal<string>('');
@@ -410,9 +464,26 @@ export class UploadComponent {
     }
   }
 
+  toggleServerSettings(): void {
+    this.backendUrlInput.set(this.engineService.backendApiUrl);
+    this.showServerSettings.update(v => !v);
+  }
+
+  saveBackendUrl(): void {
+    const url = this.backendUrlInput().trim();
+    this.engineService.setCustomBackendUrl(url || null);
+    this.engineService.checkBackendHealth();
+  }
+
+  resetBackendUrl(): void {
+    this.engineService.setCustomBackendUrl(null);
+    this.backendUrlInput.set(this.engineService.backendApiUrl);
+    this.engineService.checkBackendHealth();
+  }
+
   selectEngine(engine: 'local-ai' | 'in-browser'): void {
     if (engine === 'local-ai' && !this.engineService.backendHealth().isAvailable) {
-      alert('Local HTDemucs service is not reachable on http://127.0.0.1:8000. Start the Python service with "python backend/app.py" or use In-Browser DSP mode.');
+      this.showServerSettings.set(true);
       return;
     }
     this.engineService.setEngine(engine);

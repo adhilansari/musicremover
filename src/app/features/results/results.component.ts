@@ -4,6 +4,7 @@ import { AudioPlayerService } from '../../services/audio-player.service';
 import { DownloadService } from '../../services/download.service';
 import { SourceValidationService } from '../../services/source-validation.service';
 import { LibraryService } from '../../services/library.service';
+import { AudioEngineService } from '../../services/audio-engine.service';
 
 @Component({
   selector: 'app-results',
@@ -530,6 +531,7 @@ export class ResultsComponent implements AfterViewInit {
   readonly downloadService = inject(DownloadService);
   readonly validator = inject(SourceValidationService);
   readonly libraryService = inject(LibraryService);
+  readonly audioEngine = inject(AudioEngineService);
 
   readonly openLibrary = output<void>();
 
@@ -764,7 +766,7 @@ export class ResultsComponent implements AfterViewInit {
     // 3. If extracted from YouTube via backend, fetch pristine original input stream
     if (res?.jobId && res.engine === 'local-ai') {
       try {
-        const streamRes = await fetch(`http://127.0.0.1:8000/api/jobs/${res.jobId}/stream/original`);
+        const streamRes = await fetch(`${this.audioEngine.backendApiUrl}/api/jobs/${res.jobId}/stream/original`);
         if (streamRes.ok) {
           const blob = await streamRes.blob();
           const origName = `${this.getBaseFilename()} — Original.wav`;

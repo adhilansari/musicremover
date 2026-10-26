@@ -1,10 +1,12 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { AudioMetadata, YouTubeMetadata } from '../models/audio.models';
+import { AudioEngineService } from './audio-engine.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class SourceValidationService {
+  private readonly audioEngine = inject(AudioEngineService);
   private readonly supportedExtensions = ['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'opus'];
   private readonly maxFileSizeBytes = 150 * 1024 * 1024; // 150 MB
 
@@ -121,7 +123,7 @@ export class SourceValidationService {
   async fetchYouTubeMetadata(url: string, videoId: string): Promise<YouTubeMetadata> {
     // 1. Try querying backend inspect endpoint first (avoids browser CORS restrictions on YouTube oEmbed)
     try {
-      const backendUrl = `http://127.0.0.1:8000/api/youtube/inspect?url=${encodeURIComponent(url)}`;
+      const backendUrl = `${this.audioEngine.backendApiUrl}/api/youtube/inspect?url=${encodeURIComponent(url)}`;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 3000);
       const res = await fetch(backendUrl, { signal: controller.signal });

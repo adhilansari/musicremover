@@ -8,11 +8,33 @@ import {
   AudioTrackResult
 } from '../models/audio.models';
 
+import { environment } from '../../environments/environment';
+
 @Injectable({
   providedIn: 'root'
 })
 export class AudioEngineService {
-  private readonly backendApiUrl = 'http://127.0.0.1:8000';
+  get backendApiUrl(): string {
+    if (typeof window !== 'undefined') {
+      const customUrl = localStorage.getItem('purestem_backend_url');
+      if (customUrl && customUrl.trim()) {
+        return customUrl.trim().replace(/\/+$/, '');
+      }
+    }
+    return environment.apiUrl;
+  }
+
+  setCustomBackendUrl(url: string | null): void {
+    if (typeof window !== 'undefined') {
+      if (!url || !url.trim()) {
+        localStorage.removeItem('purestem_backend_url');
+      } else {
+        localStorage.setItem('purestem_backend_url', url.trim().replace(/\/+$/, ''));
+      }
+      this.checkBackendHealth();
+    }
+  }
+
   private worker: Worker | null = null;
   private pollIntervalId: number | null = null;
 
