@@ -16,8 +16,12 @@ import shutil
 import asyncio
 import tempfile
 import threading
+import logging
 from pathlib import Path
 from typing import Dict, Any, Optional
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logger = logging.getLogger("purestem")
 
 import torch
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, BackgroundTasks
