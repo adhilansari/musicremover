@@ -25,7 +25,7 @@
   }
 
   <!-- Main View Router / State Machine -->
-  <main class="flex-1 px-4 sm:px-6 py-8 sm:py-12 flex flex-col justify-center">
+  <main class="flex-1 px-3 sm:px-6 py-6 sm:py-10 pb-24 sm:pb-12 flex flex-col justify-center max-w-7xl mx-auto w-full">
     
     @if (activeTab() === 'library') {
       <!-- Persistent Device Library Screen -->
@@ -46,7 +46,9 @@
   </main>
 
   <!-- Footer with privacy disclosures, licenses, and supported formats -->
-  <app-footer></app-footer>
+  <div class="pb-16 sm:pb-0">
+    <app-footer></app-footer>
+  </div>
 
   <!-- Modals -->
   <app-privacy-modal

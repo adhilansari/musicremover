@@ -32,28 +32,29 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
       <div class="relative rounded-3xl bg-zinc-900/70 border border-zinc-800/80 p-5 sm:p-7 shadow-2xl backdrop-blur-xl space-y-6">
         
         <!-- Source Tab Selector -->
-        <div class="flex p-1 bg-zinc-950/80 border border-zinc-800/80 rounded-xl text-xs font-semibold">
+        <div class="flex p-1 bg-zinc-950/80 border border-zinc-800/80 rounded-xl text-xs font-semibold gap-1">
           <button
             type="button"
             (click)="activeTab.set('upload')"
-            class="flex-1 py-2 rounded-lg flex items-center justify-center gap-2 transition-all"
+            class="flex-1 min-h-[42px] py-2 px-3 rounded-lg flex items-center justify-center gap-2 transition-all cursor-pointer"
             [class]="activeTab() === 'upload' ? 'bg-zinc-800 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-200'">
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="17 8 12 3 7 8" />
               <line x1="12" y1="3" x2="12" y2="15" />
             </svg>
-            Direct Audio Upload
+            <span class="sm:hidden">Upload Audio</span>
+            <span class="hidden sm:inline">Direct Audio Upload</span>
           </button>
           <button
             type="button"
             (click)="activeTab.set('youtube')"
-            class="flex-1 py-2 rounded-lg flex items-center justify-center gap-2 transition-all"
+            class="flex-1 min-h-[42px] py-2 px-3 rounded-lg flex items-center justify-center gap-2 transition-all cursor-pointer"
             [class]="activeTab() === 'youtube' ? 'bg-zinc-800 text-white shadow-sm' : 'text-zinc-400 hover:text-zinc-200'">
             <svg class="h-4 w-4 text-red-400" viewBox="0 0 24 24" fill="currentColor">
               <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
             </svg>
-            YouTube Link
+            <span>YouTube Link</span>
           </button>
         </div>
 
@@ -66,7 +67,7 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
               (dragleave)="onDragLeave($event)"
               (drop)="onDrop($event)"
               (click)="triggerFileInput()"
-              class="group relative flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-8 sm:p-12 text-center cursor-pointer transition-all duration-200"
+              class="group relative flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-6 sm:p-12 text-center cursor-pointer transition-all duration-200"
               [class]="isDragging() ? 'border-violet-500 bg-violet-500/10' : 'border-zinc-700/70 hover:border-violet-500/60 bg-zinc-950/40 hover:bg-zinc-950/70'">
               
               <input
@@ -76,19 +77,19 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
                 accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.opus"
                 class="hidden" />
 
-              <div class="h-16 w-16 mb-4 rounded-2xl bg-gradient-to-tr from-violet-600/20 to-indigo-500/20 flex items-center justify-center border border-violet-500/30 group-hover:scale-110 transition-transform">
-                <svg class="h-8 w-8 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <div class="h-14 w-14 sm:h-16 sm:w-16 mb-3 sm:mb-4 rounded-2xl bg-gradient-to-tr from-violet-600/20 to-indigo-500/20 flex items-center justify-center border border-violet-500/30 group-hover:scale-110 transition-transform">
+                <svg class="h-7 w-7 sm:h-8 sm:w-8 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M9 18V5l12-2v13" />
                   <circle cx="6" cy="18" r="3" />
                   <circle cx="18" cy="16" r="3" />
                 </svg>
               </div>
 
-              <h3 class="text-base font-semibold text-white group-hover:text-violet-200 transition-colors">
+              <h3 class="text-sm sm:text-base font-semibold text-white group-hover:text-violet-200 transition-colors">
                 Drop your song here or <span class="text-violet-400 underline underline-offset-4">browse files</span>
               </h3>
               <p class="text-xs text-zinc-400 mt-1 max-w-sm">
-                Supports MP3, WAV, FLAC, M4A, AAC, OGG up to 150MB. Processed with zero cloud storage.
+                Supports MP3, WAV, FLAC, M4A, AAC, OGG up to 150MB. 100% private.
               </p>
 
               <div class="mt-4 flex flex-wrap justify-center gap-1.5 text-[10px] text-zinc-400">
@@ -101,7 +102,7 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
           } @else {
             <!-- Selected File Card -->
             <div class="rounded-2xl bg-zinc-950/70 border border-violet-500/30 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div class="flex items-center gap-3.5">
+              <div class="flex items-center gap-3.5 min-w-0">
                 <div class="h-12 w-12 rounded-xl bg-violet-600/20 text-violet-400 border border-violet-500/30 flex items-center justify-center shrink-0">
                   <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M9 18V5l12-2v13" />
@@ -109,7 +110,7 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
                     <circle cx="18" cy="16" r="3" />
                   </svg>
                 </div>
-                <div class="overflow-hidden">
+                <div class="overflow-hidden min-w-0">
                   <h4 class="text-sm font-semibold text-white truncate max-w-xs sm:max-w-md" [title]="sessionService.currentSource()?.metadata?.name">
                     {{ sessionService.currentSource()?.metadata?.name }}
                   </h4>
@@ -131,13 +132,13 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
                 <button
                   type="button"
                   (click)="triggerFileInput()"
-                  class="px-3 py-1.5 text-xs text-zinc-300 hover:text-white bg-zinc-800/80 hover:bg-zinc-800 rounded-lg transition-colors">
+                  class="min-h-[38px] px-3.5 py-1.5 text-xs font-semibold text-zinc-300 hover:text-white bg-zinc-800/80 hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer">
                   Replace
                 </button>
                 <button
                   type="button"
                   (click)="removeSource()"
-                  class="p-1.5 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                  class="min-h-[38px] min-w-[38px] flex items-center justify-center p-2 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
                   title="Remove file">
                   <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -158,7 +159,7 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
         <!-- TAB 2: YouTube URL Input Area -->
         @if (activeTab() === 'youtube') {
           <div class="space-y-4">
-            <div class="flex gap-2">
+            <div class="flex flex-col sm:flex-row gap-2">
               <div class="relative flex-1">
                 <input
                   type="url"
@@ -166,13 +167,13 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
                   (input)="onYouTubeInput($event)"
                   (keydown.enter)="fetchYouTubeInfo()"
                   placeholder="Paste YouTube or Shorts URL (e.g. https://www.youtube.com/watch?v=...)"
-                  class="w-full rounded-xl bg-zinc-950/80 border border-zinc-700/80 px-4 py-3 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500" />
+                  class="w-full rounded-xl bg-zinc-950/80 border border-zinc-700/80 px-4 py-3 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 min-h-[44px]" />
               </div>
               <button
                 type="button"
                 (click)="fetchYouTubeInfo()"
                 [disabled]="isFetchingYt() || !youtubeInputUrl().trim()"
-                class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-white font-medium text-xs sm:text-sm transition-colors shrink-0">
+                class="w-full sm:w-auto px-5 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-white font-semibold text-xs sm:text-sm transition-colors shrink-0 min-h-[44px] flex items-center justify-center cursor-pointer">
                 {{ isFetchingYt() ? 'Checking...' : 'Inspect' }}
               </button>
             </div>
@@ -185,7 +186,7 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
                     [src]="youtubeMetadata()!.thumbnailUrl"
                     alt="YouTube Thumbnail"
                     class="h-16 w-24 object-cover rounded-lg border border-zinc-800 shrink-0" />
-                  <div class="overflow-hidden">
+                  <div class="overflow-hidden min-w-0">
                     <h4 class="text-sm font-semibold text-white truncate">{{ youtubeMetadata()!.title }}</h4>
                     <p class="text-xs text-zinc-400 mt-0.5">{{ youtubeMetadata()!.authorName }}</p>
                     <span class="inline-block mt-1 text-[10px] text-zinc-400">ID: {{ youtubeMetadata()!.videoId }}</span>
@@ -219,15 +220,15 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
               <button
                 type="button"
                 (click)="sessionService.setSelectedFormat('wav')"
-                class="py-2 px-3 rounded-lg border text-center transition-all font-medium"
-                [class]="sessionService.selectedFormat() === 'wav' ? 'bg-violet-600/20 border-violet-500 text-violet-300 font-semibold' : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-zinc-200'">
+                class="min-h-[42px] py-2 px-3 rounded-lg border text-center transition-all font-medium cursor-pointer"
+                [class]="sessionService.selectedFormat() === 'wav' ? 'bg-violet-600/20 border-violet-500 text-violet-300 font-semibold shadow-sm' : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-zinc-200'">
                 Lossless WAV (PCM)
               </button>
               <button
                 type="button"
                 (click)="sessionService.setSelectedFormat('mp3')"
-                class="py-2 px-3 rounded-lg border text-center transition-all font-medium"
-                [class]="sessionService.selectedFormat() === 'mp3' ? 'bg-violet-600/20 border-violet-500 text-violet-300 font-semibold' : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-zinc-200'">
+                class="min-h-[42px] py-2 px-3 rounded-lg border text-center transition-all font-medium cursor-pointer"
+                [class]="sessionService.selectedFormat() === 'mp3' ? 'bg-violet-600/20 border-violet-500 text-violet-300 font-semibold shadow-sm' : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-zinc-200'">
                 MP3 (320 kbps)
               </button>
             </div>
@@ -240,17 +241,17 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
               <button
                 type="button"
                 (click)="selectEngine('local-ai')"
-                class="py-2 px-3 rounded-lg border text-center transition-all font-medium flex items-center justify-center gap-1.5"
-                [class]="engineService.activeEngine() === 'local-ai' ? 'bg-violet-600/20 border-violet-500 text-violet-300 font-semibold' : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-zinc-200'">
-                <span class="h-1.5 w-1.5 rounded-full" [class]="engineService.backendHealth().isAvailable ? 'bg-emerald-400' : 'bg-zinc-500'"></span>
+                class="min-h-[42px] py-2 px-3 rounded-lg border text-center transition-all font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                [class]="engineService.activeEngine() === 'local-ai' ? 'bg-violet-600/20 border-violet-500 text-violet-300 font-semibold shadow-sm' : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-zinc-200'">
+                <span class="h-2 w-2 rounded-full" [class]="engineService.backendHealth().isAvailable ? 'bg-emerald-400 shadow-sm shadow-emerald-500/50' : 'bg-zinc-500'"></span>
                 Demucs AI
               </button>
               <button
                 type="button"
                 (click)="selectEngine('in-browser')"
-                class="py-2 px-3 rounded-lg border text-center transition-all font-medium flex items-center justify-center gap-1.5"
-                [class]="engineService.activeEngine() === 'in-browser' ? 'bg-violet-600/20 border-violet-500 text-violet-300 font-semibold' : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-zinc-200'">
-                <span class="h-1.5 w-1.5 rounded-full bg-blue-400"></span>
+                class="min-h-[42px] py-2 px-3 rounded-lg border text-center transition-all font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                [class]="engineService.activeEngine() === 'in-browser' ? 'bg-violet-600/20 border-violet-500 text-violet-300 font-semibold shadow-sm' : 'bg-zinc-950/60 border-zinc-800 text-zinc-400 hover:text-zinc-200'">
+                <span class="h-2 w-2 rounded-full bg-blue-400 shadow-sm shadow-blue-500/50"></span>
                 In-Browser DSP
               </button>
             </div>

@@ -121,26 +121,28 @@ import { LibraryService } from '../../services/library.service';
 
             <!-- Listening Mode Selector (Gap-Trimmed vs Original Timing) -->
             @if (result.vocalsTrimmed) {
-              <div class="flex items-center p-1 bg-zinc-950/80 rounded-xl border border-zinc-800 text-xs">
+              <div class="flex items-center p-1 bg-zinc-950/80 rounded-xl border border-zinc-800 text-xs gap-1">
                 <button
                   type="button"
                   (click)="setVocalsMode('trimmed')"
-                  class="flex-1 py-1.5 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-all"
+                  class="flex-1 min-h-[38px] py-1.5 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                   [class]="vocalsPlaybackMode() === 'trimmed' ? 'bg-violet-600 text-white shadow-sm font-semibold' : 'text-zinc-400 hover:text-zinc-200'">
-                  <svg class="h-3.5 w-3.5 text-amber-300" viewBox="0 0 24 24" fill="currentColor">
+                  <svg class="h-3.5 w-3.5 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
                   </svg>
-                  Continuous Vocal (Gaps Trimmed)
+                  <span class="sm:hidden">⚡ Continuous</span>
+                  <span class="hidden sm:inline">Continuous Vocal (Gaps Trimmed)</span>
                 </button>
                 <button
                   type="button"
                   (click)="setVocalsMode('original')"
-                  class="flex-1 py-1.5 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-all"
+                  class="flex-1 min-h-[38px] py-1.5 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                   [class]="vocalsPlaybackMode() === 'original' ? 'bg-zinc-800 text-white shadow-sm font-semibold' : 'text-zinc-400 hover:text-zinc-200'">
-                  <svg class="h-3.5 w-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <svg class="h-3.5 w-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
                   </svg>
-                  Original Timing
+                  <span class="sm:hidden">⏱️ Original</span>
+                  <span class="hidden sm:inline">Original Timing</span>
                 </button>
               </div>
             }
@@ -152,7 +154,7 @@ import { LibraryService } from '../../services/library.service';
                   <circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>
                 </svg>
                 <span>
-                  Trimmed <strong>{{ result.savedGapSeconds }}s</strong> of long non-vocal pauses for a tight, seamless acapella listening experience.
+                  Trimmed <strong>{{ result.savedGapSeconds }}s</strong> of long non-vocal pauses for a tight acapella listening experience.
                 </span>
               </div>
             }
@@ -165,7 +167,7 @@ import { LibraryService } from '../../services/library.service';
                 <button
                   type="button"
                   (click)="playerService.togglePlay('vocals')"
-                  class="h-11 w-11 rounded-xl bg-violet-600 hover:bg-violet-500 text-white flex items-center justify-center shrink-0 transition-transform active:scale-95 shadow-md shadow-violet-600/20"
+                  class="h-11 w-11 rounded-xl bg-violet-600 hover:bg-violet-500 text-white flex items-center justify-center shrink-0 transition-transform active:scale-95 shadow-md shadow-violet-600/20 cursor-pointer"
                   [attr.aria-label]="playerService.currentlyPlaying() === 'vocals' ? 'Pause Vocals' : 'Play Vocals'">
                   @if (playerService.currentlyPlaying() === 'vocals') {
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
@@ -203,7 +205,7 @@ import { LibraryService } from '../../services/library.service';
                 <button
                   type="button"
                   (click)="toggleMute('vocals')"
-                  class="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
+                  class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer"
                   [attr.aria-label]="playerService.vocalsVolume() === 0 ? 'Unmute Vocals' : 'Mute Vocals'">
                   @if (playerService.vocalsVolume() === 0) {
                     <svg class="h-4 w-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -227,7 +229,7 @@ import { LibraryService } from '../../services/library.service';
                 <button
                   type="button"
                   (click)="volumeDown('vocals')"
-                  class="h-5 w-5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold flex items-center justify-center transition-colors text-xs"
+                  class="h-7 w-7 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer"
                   title="Volume Down">
                   -
                 </button>
@@ -246,12 +248,12 @@ import { LibraryService } from '../../services/library.service';
                 <button
                   type="button"
                   (click)="volumeUp('vocals')"
-                  class="h-5 w-5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold flex items-center justify-center transition-colors text-xs"
+                  class="h-7 w-7 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer"
                   title="Volume Up">
                   +
                 </button>
 
-                <span class="text-[10px] font-mono text-zinc-400 min-w-8">
+                <span class="text-[11px] font-mono text-zinc-300 min-w-8">
                   {{ Math.round(playerService.vocalsVolume() * 100) }}%
                 </span>
               </div>
@@ -366,7 +368,7 @@ import { LibraryService } from '../../services/library.service';
                 <button
                   type="button"
                   (click)="toggleMute('instrumental')"
-                  class="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
+                  class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer"
                   [attr.aria-label]="playerService.instrumentalVolume() === 0 ? 'Unmute Instrumental' : 'Mute Instrumental'">
                   @if (playerService.instrumentalVolume() === 0) {
                     <svg class="h-4 w-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -390,7 +392,7 @@ import { LibraryService } from '../../services/library.service';
                 <button
                   type="button"
                   (click)="volumeDown('instrumental')"
-                  class="h-5 w-5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold flex items-center justify-center transition-colors text-xs"
+                  class="h-7 w-7 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer"
                   title="Volume Down">
                   -
                 </button>
@@ -409,12 +411,12 @@ import { LibraryService } from '../../services/library.service';
                 <button
                   type="button"
                   (click)="volumeUp('instrumental')"
-                  class="h-5 w-5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold flex items-center justify-center transition-colors text-xs"
+                  class="h-7 w-7 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer"
                   title="Volume Up">
                   +
                 </button>
 
-                <span class="text-[10px] font-mono text-zinc-400 min-w-8">
+                <span class="text-[11px] font-mono text-zinc-300 min-w-8">
                   {{ Math.round(playerService.instrumentalVolume() * 100) }}%
                 </span>
               </div>
@@ -425,7 +427,7 @@ import { LibraryService } from '../../services/library.service';
             <button
               type="button"
               (click)="downloadInstrumental()"
-              class="w-full py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border border-zinc-700 hover:border-indigo-500/50">
+              class="w-full py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border border-zinc-700 hover:border-indigo-500/50 cursor-pointer">
               <svg class="h-4 w-4 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />

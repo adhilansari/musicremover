@@ -36,42 +36,44 @@ import { SessionService } from '../../services/session.service';
         </div>
 
         <!-- Library Header Actions & Stats -->
-        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-          <!-- Fetch / Rescan from Device Storage -->
-          <button
-            type="button"
-            (click)="fetchFromDeviceStorage()"
-            [disabled]="isRefreshing()"
-            class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition-colors border border-zinc-700 shadow-sm"
-            title="Rescan and fetch audio from device storage">
-            <svg class="h-3.5 w-3.5 text-violet-400" [class.animate-spin]="isRefreshing()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
-              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-            </svg>
-            <span>{{ isRefreshing() ? 'Fetching...' : 'Fetch Storage' }}</span>
-          </button>
-
-          <!-- Add / Import Audio from Device -->
-          <button
-            type="button"
-            (click)="triggerDeviceImport()"
-            [disabled]="isImporting()"
-            class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-md shadow-violet-600/20 active:scale-95">
-            @if (isImporting()) {
-              <svg class="animate-spin h-3.5 w-3.5 text-white" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-              <span>Importing...</span>
-            } @else {
-              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="17 8 12 3 7 8" />
-                <line x1="12" y1="3" x2="12" y2="15" />
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
+          <div class="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center">
+            <!-- Fetch / Rescan from Device Storage -->
+            <button
+              type="button"
+              (click)="fetchFromDeviceStorage()"
+              [disabled]="isRefreshing()"
+              class="w-full sm:w-auto px-3 py-2 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors border border-zinc-700 shadow-sm active:scale-95"
+              title="Rescan and fetch audio from device storage">
+              <svg class="h-3.5 w-3.5 text-violet-400" [class.animate-spin]="isRefreshing()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
               </svg>
-              <span>Add from Device</span>
-            }
-          </button>
+              <span>{{ isRefreshing() ? 'Fetching...' : 'Fetch Storage' }}</span>
+            </button>
+
+            <!-- Add / Import Audio from Device -->
+            <button
+              type="button"
+              (click)="triggerDeviceImport()"
+              [disabled]="isImporting()"
+              class="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all shadow-md shadow-violet-600/20 active:scale-95">
+              @if (isImporting()) {
+                <svg class="animate-spin h-3.5 w-3.5 text-white" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                <span>Importing...</span>
+              } @else {
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+                <span>Add Audio</span>
+              }
+            </button>
+          </div>
 
           <!-- Stats Pill -->
-          <div class="px-3.5 py-1.5 rounded-xl bg-zinc-900/80 border border-zinc-800 text-right">
+          <div class="px-3.5 py-1.5 rounded-xl bg-zinc-900/80 border border-zinc-800 text-center sm:text-right w-full sm:w-auto">
             <span class="font-bold text-white text-xs font-mono">
               {{ libraryService.songCount() }} tracks • {{ libraryService.totalStorageFormatted() }}
             </span>
@@ -84,61 +86,64 @@ import { SessionService } from '../../services/session.service';
 
       <!-- Active In-Library Player Card (When a song is selected) -->
       @if (activeSong(); as song) {
-        <div class="rounded-3xl bg-gradient-to-r from-zinc-900/90 via-violet-950/30 to-zinc-900/90 border border-violet-500/40 p-5 sm:p-6 shadow-2xl backdrop-blur-xl space-y-4 animate-fade-in relative overflow-hidden">
+        <div class="rounded-3xl bg-gradient-to-r from-zinc-900/90 via-violet-950/30 to-zinc-900/90 border border-violet-500/40 p-4 sm:p-6 shadow-2xl backdrop-blur-xl space-y-4 animate-fade-in relative overflow-hidden">
           
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="flex items-center gap-3.5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+            <div class="flex items-center gap-3 sm:gap-3.5 min-w-0">
               @if (song.thumbnailUrl) {
-                <img [src]="song.thumbnailUrl" alt="Thumbnail" class="h-14 w-14 rounded-2xl object-cover border border-violet-500/30 shrink-0 shadow-lg" />
+                <img [src]="song.thumbnailUrl" alt="Thumbnail" class="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl object-cover border border-violet-500/30 shrink-0 shadow-lg" />
               } @else {
-                <div class="h-14 w-14 rounded-2xl bg-violet-600/20 text-violet-400 border border-violet-500/30 flex items-center justify-center shrink-0 shadow-lg">
-                  <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <div class="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-violet-600/20 text-violet-400 border border-violet-500/30 flex items-center justify-center shrink-0 shadow-lg">
+                  <svg class="h-6 w-6 sm:h-7 sm:w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>
                   </svg>
                 </div>
               }
-              <div class="overflow-hidden">
+              <div class="overflow-hidden min-w-0">
                 <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 text-[10px] font-semibold uppercase">
+                  <span class="px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 text-[10px] font-semibold uppercase truncate">
                     Playing: {{ activeStem() === 'vocals_trimmed' ? 'Continuous Vocals' : activeStem() === 'vocals' ? 'Original Vocals' : 'Instrumental' }}
                   </span>
                 </div>
-                <h3 class="font-bold text-white text-base sm:text-lg truncate max-w-sm sm:max-w-md font-display mt-0.5">
+                <h3 class="font-bold text-white text-sm sm:text-base md:text-lg truncate max-w-xs sm:max-w-md font-display mt-0.5">
                   {{ song.title }}
                 </h3>
-                <p class="text-xs text-zinc-400">
-                  Total duration: {{ validator.formatDuration(song.duration) }}
+                <p class="text-xs text-zinc-400 truncate">
+                  Duration: {{ validator.formatDuration(song.duration) }}
                   @if (song.hasTrimmedGaps && activeStem() === 'vocals_trimmed') {
-                    • <span class="text-amber-300 font-medium">Trimmed by {{ song.savedGapSeconds }}s for continuous listening</span>
+                    • <span class="text-amber-300 font-medium">Trimmed (-{{ song.savedGapSeconds }}s)</span>
                   }
                 </p>
               </div>
             </div>
 
-            <!-- Stem Switcher Pills -->
-            <div class="flex p-1 bg-zinc-950/80 rounded-xl border border-zinc-800 text-xs">
+            <!-- Stem Switcher Pills (Balanced 3-column grid on mobile, flex on desktop) -->
+            <div class="w-full sm:w-auto grid grid-cols-3 sm:flex items-center p-1 bg-zinc-950/80 rounded-xl border border-zinc-800 text-xs gap-1">
               @if (song.vocalsTrimmedFilename) {
                 <button
                   type="button"
                   (click)="switchActiveStem('vocals_trimmed')"
-                  class="py-1.5 px-3 rounded-lg font-medium transition-all"
+                  class="py-1.5 px-2 sm:px-3 rounded-lg font-medium transition-all text-center truncate"
                   [class]="activeStem() === 'vocals_trimmed' ? 'bg-violet-600 text-white shadow-sm font-semibold' : 'text-zinc-400 hover:text-zinc-200'">
-                  ⚡ Tight Vocal
+                  <span class="sm:hidden">⚡ Tight</span>
+                  <span class="hidden sm:inline">⚡ Tight Vocal</span>
                 </button>
               }
               <button
                 type="button"
                 (click)="switchActiveStem('vocals')"
-                class="py-1.5 px-3 rounded-lg font-medium transition-all"
+                class="py-1.5 px-2 sm:px-3 rounded-lg font-medium transition-all text-center truncate"
                 [class]="activeStem() === 'vocals' ? 'bg-violet-600 text-white shadow-sm font-semibold' : 'text-zinc-400 hover:text-zinc-200'">
-                ⏱️ Original
+                <span class="sm:hidden">⏱️ Orig</span>
+                <span class="hidden sm:inline">⏱️ Original</span>
               </button>
               <button
                 type="button"
                 (click)="switchActiveStem('instrumental')"
-                class="py-1.5 px-3 rounded-lg font-medium transition-all"
+                class="py-1.5 px-2 sm:px-3 rounded-lg font-medium transition-all text-center truncate"
                 [class]="activeStem() === 'instrumental' ? 'bg-indigo-600 text-white shadow-sm font-semibold' : 'text-zinc-400 hover:text-zinc-200'">
-                🎸 Instrumental
+                <span class="sm:hidden">🎸 Music</span>
+                <span class="hidden sm:inline">🎸 Instrumental</span>
               </button>
             </div>
           </div>

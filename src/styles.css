@@ -18,6 +18,120 @@ body {
   background-color: #07090e;
   color: #f4f4f5;
   min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Design System: Glass Cards & Panels */
+.ps-card {
+  background: rgba(18, 22, 34, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-radius: 1.5rem;
+  box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.6);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ps-card-glow {
+  background: rgba(18, 22, 34, 0.85);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-radius: 1.5rem;
+  box-shadow: 0 10px 30px -10px rgba(124, 58, 237, 0.25);
+}
+
+/* Design System: Tactile Buttons with Minimum 44px Mobile Touch Targets */
+.ps-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.625rem 1.25rem;
+  border-radius: 0.875rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: #ffffff;
+  background: linear-gradient(135deg, #7c3aed 0%, #6366f1 100%);
+  border: 1px solid rgba(167, 139, 250, 0.3);
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.3);
+  transition: all 0.15s ease-out;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ps-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+  box-shadow: 0 6px 20px rgba(124, 58, 237, 0.45);
+  transform: translateY(-1px);
+}
+
+.ps-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+  box-shadow: 0 2px 8px rgba(124, 58, 237, 0.3);
+}
+
+.ps-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.ps-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.625rem 1rem;
+  border-radius: 0.875rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: #e4e4e7;
+  background: rgba(24, 28, 42, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: all 0.15s ease-out;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ps-btn-secondary:hover:not(:disabled) {
+  background: rgba(36, 42, 62, 0.9);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.ps-btn-secondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Touch Control Step Buttons */
+.ps-touch-control {
+  min-height: 40px;
+  min-width: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.625rem;
+  background: rgba(30, 36, 52, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #d4d4d8;
+  transition: all 0.12s ease;
+  user-select: none;
+}
+
+.ps-touch-control:hover {
+  background: rgba(45, 54, 78, 1);
+  color: #ffffff;
+  border-color: rgba(167, 139, 250, 0.3);
+}
+
+.ps-touch-control:active {
+  transform: scale(0.94);
+  background: rgba(58, 69, 99, 1);
 }
 
 /* Custom Sleek Scrollbar */
@@ -42,6 +156,7 @@ input[type="range"] {
   appearance: none;
   background: transparent;
   cursor: pointer;
+  touch-action: none;
 }
 
 input[type="range"]::-webkit-slider-runnable-track {
@@ -53,19 +168,24 @@ input[type="range"]::-webkit-slider-runnable-track {
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  margin-top: -5px;
+  margin-top: -6px;
   background-color: #a78bfa;
-  height: 16px;
-  width: 16px;
+  height: 18px;
+  width: 18px;
   border-radius: 50%;
   border: 2px solid #0f121d;
-  box-shadow: 0 0 10px rgba(167, 139, 250, 0.5);
+  box-shadow: 0 0 12px rgba(167, 139, 250, 0.6);
   transition: transform 0.15s ease, background-color 0.15s ease;
 }
 
 input[type="range"]:hover::-webkit-slider-thumb {
-  transform: scale(1.15);
+  transform: scale(1.2);
   background-color: #c4b5fd;
+}
+
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.3);
+  box-shadow: 0 0 16px rgba(167, 139, 250, 0.9);
 }
 
 /* Animated subtle pulse for visualizer waves */
