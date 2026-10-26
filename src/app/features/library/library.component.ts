@@ -43,7 +43,7 @@ import { SessionService } from '../../services/session.service';
               type="button"
               (click)="fetchFromDeviceStorage()"
               [disabled]="isRefreshing()"
-              class="w-full sm:w-auto px-3 py-2 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors border border-zinc-700 shadow-sm active:scale-95"
+              class="w-full sm:w-auto min-h-[44px] px-3.5 py-2.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors border border-zinc-700 shadow-sm active:scale-95 cursor-pointer"
               title="Rescan and fetch audio from device storage">
               <svg class="h-3.5 w-3.5 text-violet-400" [class.animate-spin]="isRefreshing()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
@@ -57,7 +57,7 @@ import { SessionService } from '../../services/session.service';
               type="button"
               (click)="triggerDeviceImport()"
               [disabled]="isImporting()"
-              class="w-full sm:w-auto px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all shadow-md shadow-violet-600/20 active:scale-95">
+              class="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all shadow-md shadow-violet-600/20 active:scale-95 cursor-pointer">
               @if (isImporting()) {
                 <svg class="animate-spin h-3.5 w-3.5 text-white" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
                 <span>Importing...</span>
@@ -93,10 +93,8 @@ import { SessionService } from '../../services/session.service';
               @if (song.thumbnailUrl) {
                 <img [src]="song.thumbnailUrl" alt="Thumbnail" class="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl object-cover border border-violet-500/30 shrink-0 shadow-lg" />
               } @else {
-                <div class="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-violet-600/20 text-violet-400 border border-violet-500/30 flex items-center justify-center shrink-0 shadow-lg">
-                  <svg class="h-6 w-6 sm:h-7 sm:w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>
-                  </svg>
+                <div class="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-zinc-900 border border-violet-500/30 flex items-center justify-center p-2.5 shrink-0 shadow-lg">
+                  <img src="favicon.svg" alt="PureStem" class="h-full w-full object-contain" />
                 </div>
               }
               <div class="overflow-hidden min-w-0">
@@ -151,51 +149,127 @@ import { SessionService } from '../../services/session.service';
           <!-- Controls Bar -->
           <div class="bg-zinc-950/70 p-4 rounded-2xl border border-zinc-800/80 space-y-3">
             
-            <!-- Playback Timeline Row -->
-            <div class="flex items-center gap-3">
-              <button
-                type="button"
-                (click)="togglePlay()"
-                class="h-11 w-11 rounded-xl bg-violet-600 hover:bg-violet-500 text-white flex items-center justify-center shrink-0 shadow-lg shadow-violet-600/30 transition-transform active:scale-95"
-                [attr.aria-label]="isPlaying() ? 'Pause' : 'Play'">
-                @if (isPlaying()) {
-                  <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                    <rect x="6" y="4" width="4" height="16" rx="1"/>
-                    <rect x="14" y="4" width="4" height="16" rx="1"/>
-                  </svg>
-                } @else {
-                  <svg class="h-5 w-5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
-                    <polygon points="5 3 19 12 5 21 5 3"/>
-                  </svg>
-                }
-              </button>
-
-              <!-- Progress Bar -->
-              <div class="flex-1 space-y-1">
-                <input
-                  type="range"
-                  min="0"
-                  [max]="trackDuration() || 100"
-                  [value]="currentTime()"
-                  (input)="onSeek($event)"
-                  class="w-full"
-                  aria-label="Seek track" />
-                <div class="flex justify-between text-[11px] font-mono text-zinc-400 px-0.5">
-                  <span>{{ validator.formatDuration(currentTime()) }}</span>
-                  <span>{{ validator.formatDuration(trackDuration()) }}</span>
-                </div>
+            <!-- Progress Bar & Queue Indicator -->
+            <div class="space-y-1">
+              <input
+                type="range"
+                min="0"
+                [max]="trackDuration() || 100"
+                [value]="currentTime()"
+                (input)="onSeek($event)"
+                class="w-full"
+                aria-label="Seek track" />
+              <div class="flex justify-between items-center text-[11px] font-mono text-zinc-400 px-0.5">
+                <span>{{ validator.formatDuration(currentTime()) }}</span>
+                <span class="text-[10px] text-zinc-400 font-sans flex items-center gap-1.5 font-medium">
+                  <span>Track {{ currentTrackNumber() }} of {{ filteredSongs().length }}</span>
+                  @if (isShuffle()) {
+                    <span class="text-violet-400 font-semibold">• 🔀 Shuffle</span>
+                  }
+                  @if (repeatMode() === 'one') {
+                    <span class="text-amber-400 font-semibold">• 🔂 Repeat 1</span>
+                  }
+                </span>
+                <span>{{ validator.formatDuration(trackDuration()) }}</span>
               </div>
+            </div>
 
-              <!-- Close player button -->
+            <!-- Native Music App Transport Row -->
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-zinc-800/60">
+              
+              <!-- Left: Shuffle Toggle -->
               <button
                 type="button"
-                (click)="closePlayer()"
-                class="p-2 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors shrink-0"
-                title="Close Player">
+                (click)="toggleShuffle()"
+                class="p-2.5 rounded-xl transition-all flex items-center justify-center cursor-pointer active:scale-90"
+                [class]="isShuffle() ? 'text-violet-300 bg-violet-600/25 border border-violet-500/40 shadow-sm' : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/60'"
+                title="Shuffle Order (play in random sequence)">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                  <polyline points="16 3 21 3 21 8"/>
+                  <line x1="4" y1="20" x2="21" y2="3"/>
+                  <polyline points="21 16 21 21 16 21"/>
+                  <line x1="15" y1="15" x2="21" y2="21"/>
+                  <line x1="4" y1="4" x2="9" y2="9"/>
                 </svg>
               </button>
+
+              <!-- Center: Previous | Play/Pause | Next -->
+              <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Previous Track -->
+                <button
+                  type="button"
+                  (click)="playPreviousTrack()"
+                  class="h-10 w-10 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-sm border border-zinc-700/60"
+                  title="Previous Track">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="19 20 9 12 19 4 19 20"/>
+                    <line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                </button>
+
+                <!-- Play / Pause Button -->
+                <button
+                  type="button"
+                  (click)="togglePlay()"
+                  class="h-12 w-12 rounded-2xl bg-gradient-to-tr from-violet-600 to-indigo-500 hover:from-violet-500 hover:to-indigo-400 text-white flex items-center justify-center shadow-lg shadow-violet-600/30 transition-transform active:scale-95 cursor-pointer"
+                  [attr.aria-label]="isPlaying() ? 'Pause' : 'Play'">
+                  @if (isPlaying()) {
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+                      <rect x="6" y="4" width="4" height="16" rx="1"/>
+                      <rect x="14" y="4" width="4" height="16" rx="1"/>
+                    </svg>
+                  } @else {
+                    <svg class="h-5 w-5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+                      <polygon points="5 3 19 12 5 21 5 3"/>
+                    </svg>
+                  }
+                </button>
+
+                <!-- Next Track -->
+                <button
+                  type="button"
+                  (click)="playNextTrack(false)"
+                  class="h-10 w-10 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-sm border border-zinc-700/60"
+                  title="Next Track">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="5 4 15 12 5 20 5 4"/>
+                    <line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                  </svg>
+                </button>
+              </div>
+
+              <!-- Right: Repeat Mode & Close -->
+              <div class="flex items-center gap-1">
+                <!-- Repeat Mode Toggle -->
+                <button
+                  type="button"
+                  (click)="cycleRepeatMode()"
+                  class="relative p-2.5 rounded-xl transition-all flex items-center justify-center cursor-pointer active:scale-90"
+                  [class]="repeatMode() !== 'none' ? 'text-violet-300 bg-violet-600/25 border border-violet-500/40 shadow-sm' : 'text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/60'"
+                  [title]="repeatMode() === 'one' ? 'Repeat One (loop current song)' : repeatMode() === 'all' ? 'Repeat All (loop entire library)' : 'Repeat Off'">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="17 1 21 5 17 9"/>
+                    <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                    <polyline points="7 23 3 19 7 15"/>
+                    <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+                  </svg>
+                  @if (repeatMode() === 'one') {
+                    <span class="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-violet-600 text-[9px] font-bold text-white shadow-sm">1</span>
+                  }
+                </button>
+
+                <!-- Close Player -->
+                <button
+                  type="button"
+                  (click)="closePlayer()"
+                  class="p-2 text-zinc-500 hover:text-white rounded-xl hover:bg-zinc-800 transition-colors cursor-pointer"
+                  title="Close Player">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                </button>
+              </div>
+
             </div>
 
             <!-- Native Volume Controls Row -->
@@ -207,7 +281,7 @@ import { SessionService } from '../../services/session.service';
                 <button
                   type="button"
                   (click)="toggleMute()"
-                  class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
+                  class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer"
                   [attr.aria-label]="isMuted() ? 'Unmute' : 'Mute'">
                   @if (isMuted() || volume() === 0) {
                     <svg class="h-4 w-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -231,7 +305,7 @@ import { SessionService } from '../../services/session.service';
                 <button
                   type="button"
                   (click)="volumeDown()"
-                  class="h-6 w-6 rounded-md bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 font-bold flex items-center justify-center transition-colors text-xs"
+                  class="h-7 w-7 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer"
                   title="Volume Down">
                   -
                 </button>
@@ -251,13 +325,13 @@ import { SessionService } from '../../services/session.service';
                 <button
                   type="button"
                   (click)="volumeUp()"
-                  class="h-6 w-6 rounded-md bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 font-bold flex items-center justify-center transition-colors text-xs"
+                  class="h-7 w-7 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer"
                   title="Volume Up">
                   +
                 </button>
 
                 <!-- Percentage Label -->
-                <span class="text-[11px] font-mono text-zinc-400 min-w-8">
+                <span class="text-[11px] font-mono text-zinc-300 min-w-8">
                   {{ isMuted() ? 0 : Math.round(volume() * 100) }}%
                 </span>
               </div>
@@ -272,6 +346,17 @@ import { SessionService } from '../../services/session.service';
 
           </div>
 
+        </div>
+      }
+
+      <!-- Delete Success Notification -->
+      @if (deleteSuccessNotice(); as notice) {
+        <div class="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-3.5 text-xs text-emerald-300 flex items-center justify-between gap-3 animate-fade-in shadow-md">
+          <div class="flex items-center gap-2.5">
+            <svg class="h-4 w-4 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>{{ notice }}</span>
+          </div>
+          <button type="button" (click)="deleteSuccessNotice.set(null)" class="text-emerald-400 hover:text-white p-1 rounded-lg">✕</button>
         </div>
       }
 
@@ -294,23 +379,30 @@ import { SessionService } from '../../services/session.service';
       @if (filteredSongs().length > 0) {
         <div class="space-y-3">
           @for (song of filteredSongs(); track song.id) {
-            <div class="rounded-2xl bg-zinc-900/60 hover:bg-zinc-900/90 border border-zinc-800/80 hover:border-violet-500/40 p-4 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 group">
+            <div class="rounded-2xl border p-4 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 group"
+              [class]="activeSong()?.id === song.id ? 'bg-violet-950/25 border-violet-500/50 shadow-lg shadow-violet-500/10' : 'bg-zinc-900/60 hover:bg-zinc-900/90 border-zinc-800/80 hover:border-violet-500/40'">
               
               <!-- Song Details -->
               <div class="flex items-center gap-3.5 overflow-hidden">
                 @if (song.thumbnailUrl) {
                   <img [src]="song.thumbnailUrl" alt="Thumb" class="h-12 w-12 rounded-xl object-cover border border-zinc-800 shrink-0" />
                 } @else {
-                  <div class="h-12 w-12 rounded-xl bg-zinc-800 text-zinc-400 border border-zinc-700/60 flex items-center justify-center shrink-0 group-hover:text-violet-400 transition-colors">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
-                    </svg>
+                  <div class="h-12 w-12 rounded-xl bg-zinc-900 text-zinc-400 border border-zinc-700/60 flex items-center justify-center shrink-0 p-2 group-hover:border-violet-500/40 transition-colors">
+                    <img src="favicon.svg" alt="PureStem" class="h-full w-full object-contain" />
                   </div>
                 }
                 <div class="overflow-hidden">
-                  <h4 class="text-sm font-semibold text-white truncate max-w-xs sm:max-w-md" [title]="song.title">
-                    {{ song.title }}
-                  </h4>
+                  <div class="flex items-center gap-2">
+                    <h4 class="text-sm font-semibold text-white truncate max-w-xs sm:max-w-md" [title]="song.title">
+                      {{ song.title }}
+                    </h4>
+                    @if (activeSong()?.id === song.id && isPlaying()) {
+                      <span class="flex items-center gap-1 text-[10px] text-violet-400 font-semibold px-2 py-0.5 rounded-full bg-violet-500/20 border border-violet-500/30">
+                        <span class="h-1.5 w-1.5 rounded-full bg-violet-400 animate-ping"></span>
+                        Playing
+                      </span>
+                    }
+                  </div>
                   <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-400 mt-0.5">
                     @if (song.duration) {
                       <span class="font-mono text-[11px]">{{ validator.formatDuration(song.duration) }}</span>
@@ -332,72 +424,83 @@ import { SessionService } from '../../services/session.service';
               </div>
 
               <!-- Action Buttons -->
-              <div class="flex items-center gap-2 justify-end shrink-0">
+              <div class="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2 pt-3 sm:pt-0 border-t border-zinc-800/60 sm:border-t-0 shrink-0">
                 
                 <!-- Play in Library Player -->
                 <button
                   type="button"
-                  (click)="playSong(song, 'vocals_trimmed')"
-                  class="py-2 px-3 rounded-xl bg-violet-600/80 hover:bg-violet-600 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-md">
-                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
-                    <polygon points="5 3 19 12 5 21 5 3"/>
-                  </svg>
-                  <span>Play</span>
+                  (click)="activeSong()?.id === song.id ? togglePlay() : playSong(song, 'vocals_trimmed')"
+                  class="min-h-[38px] py-2 px-3.5 rounded-xl text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-md active:scale-95 cursor-pointer"
+                  [class]="activeSong()?.id === song.id ? 'bg-violet-500 hover:bg-violet-400 ring-2 ring-violet-400/40' : 'bg-violet-600 hover:bg-violet-500'">
+                  @if (activeSong()?.id === song.id && isPlaying()) {
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
+                      <rect x="6" y="4" width="4" height="16" rx="1"/>
+                      <rect x="14" y="4" width="4" height="16" rx="1"/>
+                    </svg>
+                    <span>Pause</span>
+                  } @else {
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
+                      <polygon points="5 3 19 12 5 21 5 3"/>
+                    </svg>
+                    <span>{{ activeSong()?.id === song.id ? 'Resume' : 'Play' }}</span>
+                  }
                 </button>
 
-                <!-- Separate with AI button (if imported or unseparated) -->
-                @if (song.id.includes('import')) {
-                  <button
-                    type="button"
-                    (click)="separateImportedSong(song)"
-                    class="py-2 px-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-violet-300 text-xs font-medium flex items-center gap-1 border border-violet-500/30 transition-colors"
-                    title="Separate Vocals & Music with AI">
-                    <svg class="h-3.5 w-3.5 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-                    </svg>
-                    <span>Separate</span>
-                  </button>
-                } @else {
-                  <!-- Stem Export Buttons -->
-                  <div class="flex items-center bg-zinc-800/80 border border-zinc-700/60 rounded-xl p-0.5 text-xs">
-                    @if (song.vocalsTrimmedFilename) {
+                <div class="flex items-center gap-1.5">
+                  <!-- Separate with AI button (if imported or unseparated) -->
+                  @if (song.id.includes('import')) {
+                    <button
+                      type="button"
+                      (click)="separateImportedSong(song)"
+                      class="min-h-[38px] py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-violet-300 text-xs font-medium flex items-center gap-1 border border-violet-500/30 transition-colors cursor-pointer"
+                      title="Separate Vocals & Music with AI">
+                      <svg class="h-3.5 w-3.5 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                      </svg>
+                      <span>Separate</span>
+                    </button>
+                  } @else {
+                    <!-- Stem Export Buttons -->
+                    <div class="flex items-center bg-zinc-800/80 border border-zinc-700/60 rounded-xl p-0.5 text-xs">
+                      @if (song.vocalsTrimmedFilename) {
+                        <button
+                          type="button"
+                          (click)="libraryService.exportStem(song, 'vocals_trimmed')"
+                          class="min-h-[36px] px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors cursor-pointer"
+                          title="Download Tight Vocals">
+                          Tight
+                        </button>
+                      }
                       <button
                         type="button"
-                        (click)="libraryService.exportStem(song, 'vocals_trimmed')"
-                        class="px-2 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors"
-                        title="Download Tight Vocals">
-                        Tight
+                        (click)="libraryService.exportStem(song, 'vocals')"
+                        class="min-h-[36px] px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors cursor-pointer"
+                        title="Download Original Vocals">
+                        Vocals
                       </button>
-                    }
-                    <button
-                      type="button"
-                      (click)="libraryService.exportStem(song, 'vocals')"
-                      class="px-2 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors"
-                      title="Download Original Vocals">
-                      Vocals
-                    </button>
-                    <button
-                      type="button"
-                      (click)="libraryService.exportStem(song, 'instrumental')"
-                      class="px-2 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors"
-                      title="Download Instrumental">
-                      Music
-                    </button>
-                  </div>
-                }
+                      <button
+                        type="button"
+                        (click)="libraryService.exportStem(song, 'instrumental')"
+                        class="min-h-[36px] px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700/60 rounded-lg transition-colors cursor-pointer"
+                        title="Download Instrumental">
+                        Music
+                      </button>
+                    </div>
+                  }
 
-                <!-- Delete Song -->
-                <button
-                  type="button"
-                  (click)="confirmDelete(song)"
-                  class="p-2 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors"
-                  title="Remove from Library">
-                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M3 6h18"/>
-                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
-                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-                  </svg>
-                </button>
+                  <!-- Delete Song -->
+                  <button
+                    type="button"
+                    (click)="promptDelete(song)"
+                    class="min-h-[38px] min-w-[38px] flex items-center justify-center p-2 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors cursor-pointer"
+                    title="Remove from Library">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M3 6h18"/>
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                    </svg>
+                  </button>
+                </div>
 
               </div>
 
@@ -407,10 +510,8 @@ import { SessionService } from '../../services/session.service';
       } @else if (libraryService.songCount() === 0) {
         <!-- Empty Library State -->
         <div class="rounded-3xl bg-zinc-900/40 border border-dashed border-zinc-800 p-10 sm:p-14 text-center space-y-4">
-          <div class="h-16 w-16 mx-auto rounded-2xl bg-violet-600/10 border border-violet-500/20 text-violet-400 flex items-center justify-center">
-            <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
-            </svg>
+          <div class="h-16 w-16 mx-auto rounded-2xl bg-zinc-900 border border-violet-500/30 flex items-center justify-center p-3 shadow-lg shadow-violet-500/10">
+            <img src="favicon.svg" alt="PureStem" class="h-full w-full object-contain" />
           </div>
           <div>
             <h3 class="font-display text-lg font-bold text-white">Your PureStem Library is Empty</h3>
@@ -444,6 +545,42 @@ import { SessionService } from '../../services/session.service';
         </div>
       }
 
+      <!-- Remove Song Confirmation Modal (Non-blocking & 100% PWA reliable) -->
+      @if (songToDelete(); as song) {
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in" role="dialog" aria-modal="true">
+          <div class="w-full max-w-sm rounded-2xl bg-zinc-900 border border-zinc-800 p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center gap-3">
+              <div class="h-10 w-10 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-center shrink-0">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                </svg>
+              </div>
+              <div class="overflow-hidden">
+                <h3 class="font-bold text-white text-base">Remove Song</h3>
+                <p class="text-xs text-zinc-400">From Device Storage</p>
+              </div>
+            </div>
+            <p class="text-xs text-zinc-300 leading-relaxed">
+              Are you sure you want to remove <span class="font-semibold text-white">"{{ song.title }}"</span>? This will permanently delete the saved stems and audio files from this device's storage.
+            </p>
+            <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-zinc-800">
+              <button
+                type="button"
+                (click)="songToDelete.set(null)"
+                class="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-300 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer">
+                Cancel
+              </button>
+              <button
+                type="button"
+                (click)="executeDelete()"
+                class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-red-600 hover:bg-red-500 shadow-md shadow-red-600/30 transition-all cursor-pointer">
+                Remove Song
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
     </div>
   `
 })
@@ -467,6 +604,10 @@ export class LibraryComponent implements OnDestroy {
   readonly currentTime = signal<number>(0);
   readonly trackDuration = signal<number>(0);
 
+  // Music App Queue & Playback Modes
+  readonly isShuffle = signal<boolean>(false);
+  readonly repeatMode = signal<'none' | 'all' | 'one'>('all');
+
   // Native Volume Controls state
   readonly volume = signal<number>(1);
   readonly isMuted = signal<boolean>(false);
@@ -476,6 +617,10 @@ export class LibraryComponent implements OnDestroy {
   readonly isImporting = signal<boolean>(false);
   readonly isRefreshing = signal<boolean>(false);
 
+  // Deletion modal & feedback state
+  readonly songToDelete = signal<SavedSong | null>(null);
+  readonly deleteSuccessNotice = signal<string | null>(null);
+
   private activeBlobUrl: string | null = null;
 
   readonly filteredSongs = computed(() => {
@@ -483,6 +628,17 @@ export class LibraryComponent implements OnDestroy {
     const all = this.libraryService.songs();
     if (!q) return all;
     return all.filter(s => s.title.toLowerCase().includes(q));
+  });
+
+  readonly currentTrackIndex = computed(() => {
+    const song = this.activeSong();
+    if (!song) return -1;
+    return this.filteredSongs().findIndex(s => s.id === song.id);
+  });
+
+  readonly currentTrackNumber = computed(() => {
+    const idx = this.currentTrackIndex();
+    return idx >= 0 ? idx + 1 : 1;
   });
 
   triggerDeviceImport(): void {
@@ -670,9 +826,87 @@ export class LibraryComponent implements OnDestroy {
     }
   }
 
+  toggleShuffle(): void {
+    this.isShuffle.update(v => !v);
+  }
+
+  cycleRepeatMode(): void {
+    const current = this.repeatMode();
+    if (current === 'all') {
+      this.repeatMode.set('one');
+    } else if (current === 'one') {
+      this.repeatMode.set('none');
+    } else {
+      this.repeatMode.set('all');
+    }
+  }
+
+  async playPreviousTrack(): Promise<void> {
+    const songs = this.filteredSongs();
+    if (songs.length === 0) return;
+
+    const audio = this.libraryAudioRef()?.nativeElement;
+    // If playback is more than 3 seconds in, restart the song from the beginning
+    if (audio && audio.currentTime > 3) {
+      audio.currentTime = 0;
+      this.currentTime.set(0);
+      return;
+    }
+
+    const currentIdx = this.currentTrackIndex();
+    if (this.isShuffle() && songs.length > 1) {
+      let randomIdx = Math.floor(Math.random() * songs.length);
+      if (randomIdx === currentIdx) {
+        randomIdx = (currentIdx - 1 + songs.length) % songs.length;
+      }
+      await this.playSong(songs[randomIdx], this.activeStem());
+    } else {
+      const prevIdx = (currentIdx - 1 + songs.length) % songs.length;
+      await this.playSong(songs[prevIdx], this.activeStem());
+    }
+  }
+
+  async playNextTrack(autoAdvance = false): Promise<void> {
+    const songs = this.filteredSongs();
+    if (songs.length === 0) return;
+
+    if (this.repeatMode() === 'one' && autoAdvance) {
+      const audio = this.libraryAudioRef()?.nativeElement;
+      if (audio) {
+        audio.currentTime = 0;
+        this.currentTime.set(0);
+        audio.play().catch(() => {});
+        this.isPlaying.set(true);
+      }
+      return;
+    }
+
+    const currentIdx = this.currentTrackIndex();
+    if (this.isShuffle() && songs.length > 1) {
+      let randomIdx = Math.floor(Math.random() * songs.length);
+      if (randomIdx === currentIdx) {
+        randomIdx = (currentIdx + 1) % songs.length;
+      }
+      await this.playSong(songs[randomIdx], this.activeStem());
+    } else {
+      const nextIdx = currentIdx + 1;
+      if (nextIdx >= songs.length) {
+        if (this.repeatMode() === 'all') {
+          await this.playSong(songs[0], this.activeStem());
+        } else {
+          // Playlist finished, stop playback
+          this.isPlaying.set(false);
+          this.currentTime.set(0);
+        }
+      } else {
+        await this.playSong(songs[nextIdx], this.activeStem());
+      }
+    }
+  }
+
   onPlaybackEnded(): void {
-    this.isPlaying.set(false);
-    this.currentTime.set(0);
+    // Automatically advance to the next song in the queue (or repeat / shuffle)
+    this.playNextTrack(true);
   }
 
   closePlayer(): void {
@@ -689,13 +923,27 @@ export class LibraryComponent implements OnDestroy {
     this.isPlaying.set(false);
   }
 
-  async confirmDelete(song: SavedSong): Promise<void> {
-    if (confirm(`Remove "${song.title}" from your device library?`)) {
-      if (this.activeSong()?.id === song.id) {
-        this.closePlayer();
-      }
-      await this.libraryService.deleteSong(song.id);
+  promptDelete(song: SavedSong): void {
+    this.songToDelete.set(song);
+  }
+
+  async executeDelete(): Promise<void> {
+    const song = this.songToDelete();
+    if (!song) return;
+
+    if (this.activeSong()?.id === song.id) {
+      this.closePlayer();
     }
+
+    this.songToDelete.set(null);
+    const title = song.title;
+
+    await this.libraryService.deleteSong(song.id);
+
+    this.deleteSuccessNotice.set(`Removed "${title}" from your device library.`);
+    setTimeout(() => {
+      this.deleteSuccessNotice.set(null);
+    }, 4000);
   }
 
   ngOnDestroy(): void {

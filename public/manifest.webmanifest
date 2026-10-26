@@ -2,13 +2,20 @@
   "name": "PureStem — AI Music Remover",
   "short_name": "PureStem",
   "description": "Privacy-first AI music separation. Separate vocals and instrumental tracks directly on your device.",
-  "theme_color": "#0b0d13",
+  "theme_color": "#07090e",
   "background_color": "#07090e",
   "display": "standalone",
   "orientation": "any",
+  "categories": ["music", "utilities", "productivity"],
   "scope": "./",
   "start_url": "./",
   "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "icons/icon-72x72.png",
       "sizes": "72x72",
@@ -40,6 +47,12 @@
       "purpose": "maskable any"
     },
     {
+      "src": "icons/icon-180x180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "maskable any"
+    },
+    {
       "src": "icons/icon-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
@@ -55,7 +68,13 @@
       "src": "icons/icon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "maskable any"
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

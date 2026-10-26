@@ -77,12 +77,8 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
                 accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.opus"
                 class="hidden" />
 
-              <div class="h-14 w-14 sm:h-16 sm:w-16 mb-3 sm:mb-4 rounded-2xl bg-gradient-to-tr from-violet-600/20 to-indigo-500/20 flex items-center justify-center border border-violet-500/30 group-hover:scale-110 transition-transform">
-                <svg class="h-7 w-7 sm:h-8 sm:w-8 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M9 18V5l12-2v13" />
-                  <circle cx="6" cy="18" r="3" />
-                  <circle cx="18" cy="16" r="3" />
-                </svg>
+              <div class="h-14 w-14 sm:h-16 sm:w-16 mb-3 sm:mb-4 rounded-2xl bg-zinc-900 border border-violet-500/30 flex items-center justify-center p-3 shadow-lg shadow-violet-500/10 group-hover:scale-110 transition-transform">
+                <img src="favicon.svg" alt="PureStem" class="h-full w-full object-contain" />
               </div>
 
               <h3 class="text-sm sm:text-base font-semibold text-white group-hover:text-violet-200 transition-colors">
@@ -103,12 +99,8 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
             <!-- Selected File Card -->
             <div class="rounded-2xl bg-zinc-950/70 border border-violet-500/30 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div class="flex items-center gap-3.5 min-w-0">
-                <div class="h-12 w-12 rounded-xl bg-violet-600/20 text-violet-400 border border-violet-500/30 flex items-center justify-center shrink-0">
-                  <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M9 18V5l12-2v13" />
-                    <circle cx="6" cy="18" r="3" />
-                    <circle cx="18" cy="16" r="3" />
-                  </svg>
+                <div class="h-12 w-12 rounded-xl bg-zinc-900 border border-violet-500/30 flex items-center justify-center p-2 shrink-0 shadow-md">
+                  <img src="favicon.svg" alt="PureStem" class="h-full w-full object-contain" />
                 </div>
                 <div class="overflow-hidden min-w-0">
                   <h4 class="text-sm font-semibold text-white truncate max-w-xs sm:max-w-md" [title]="sessionService.currentSource()?.metadata?.name">

@@ -13,12 +13,8 @@ import { LibraryService } from '../../services/library.service';
         <!-- Brand Logo -->
         <div class="flex items-center gap-2 sm:gap-4 shrink-0">
           <a href="#" (click)="$event.preventDefault(); tabChange.emit('separator')" class="flex items-center gap-2 sm:gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-xl shrink-0">
-            <div class="relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-violet-600 via-indigo-600 to-purple-600 shadow-md shadow-violet-500/20 group-hover:scale-105 transition-transform">
-              <svg class="h-4 w-4 sm:h-5 sm:w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M9 18V5l12-2v13" />
-                <circle cx="6" cy="18" r="3" />
-                <circle cx="18" cy="16" r="3" />
-              </svg>
+            <div class="relative flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl overflow-hidden shadow-md shadow-violet-500/25 group-hover:scale-105 transition-transform shrink-0 border border-violet-500/30">
+              <img src="favicon.svg" alt="PureStem Logo" class="h-full w-full object-contain p-0.5" />
             </div>
             <div>
               <div class="flex items-center gap-1.5">
@@ -131,13 +127,15 @@ import { LibraryService } from '../../services/library.service';
             <button
               type="button"
               (click)="installPwa()"
-              class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-violet-600 hover:bg-violet-500 active:scale-95 rounded-lg shadow-sm shadow-violet-600/30 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 whitespace-nowrap cursor-pointer">
-              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              class="flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 text-xs font-semibold text-white bg-violet-600 hover:bg-violet-500 active:scale-95 rounded-lg shadow-sm shadow-violet-600/30 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 whitespace-nowrap cursor-pointer"
+              title="Install PureStem PWA"
+              aria-label="Install PureStem App">
+              <svg class="h-4 w-4 sm:h-3.5 sm:w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
-              <span>Install</span>
+              <span class="hidden sm:inline">Install</span>
             </button>
           }
         </div>

@@ -10,7 +10,7 @@ export class LibraryService {
 
   private readonly dbName = 'purestem_db';
   private readonly storeName = 'saved_songs';
-  private readonly dbVersion = 1;
+  private readonly dbVersion = 2;
 
   readonly songs = signal<SavedSong[]>([]);
   readonly isLoading = signal<boolean>(false);
@@ -226,44 +226,58 @@ export class LibraryService {
     const song = this.songs().find(s => s.id === id);
     if (!song) return;
 
+    // Optimistically update memory signals immediately
+    this.songs.update(list => list.filter(s => s.id !== id));
+    if (this.selectedSongForPlayback()?.id === id) {
+      this.selectedSongForPlayback.set(null);
+    }
+
     // Delete files from OPFS
-    const dir = await this.initOPFSDirectory();
-    if (dir) {
-      try {
-        await dir.removeEntry(song.vocalsFilename);
-      } catch {}
-      if (song.vocalsTrimmedFilename) {
-        try {
-          await dir.removeEntry(song.vocalsTrimmedFilename);
-        } catch {}
+    try {
+      const dir = await this.initOPFSDirectory();
+      if (dir) {
+        if (song.vocalsFilename) {
+          try { await dir.removeEntry(song.vocalsFilename); } catch {}
+        }
+        if (song.vocalsTrimmedFilename) {
+          try { await dir.removeEntry(song.vocalsTrimmedFilename); } catch {}
+        }
+        if (song.instrumentalFilename && song.instrumentalFilename !== song.vocalsFilename) {
+          try { await dir.removeEntry(song.instrumentalFilename); } catch {}
+        }
       }
-      try {
-        await dir.removeEntry(song.instrumentalFilename);
-      } catch {}
+    } catch (err) {
+      console.warn('[PureStem Library] OPFS deletion warning:', err);
     }
 
     // Delete from IDB fallback store and metadata store
     try {
       const db = await this.openDB();
-      const tx = db.transaction([this.storeName, 'audio_blobs'], 'readwrite');
-      tx.objectStore(this.storeName).delete(id);
-      tx.objectStore('audio_blobs').delete(song.vocalsFilename);
-      if (song.vocalsTrimmedFilename) {
-        tx.objectStore('audio_blobs').delete(song.vocalsTrimmedFilename);
+      const availableStores = [this.storeName];
+      if (db.objectStoreNames.contains('audio_blobs')) {
+        availableStores.push('audio_blobs');
       }
-      tx.objectStore('audio_blobs').delete(song.instrumentalFilename);
+
+      const tx = db.transaction(availableStores, 'readwrite');
+      tx.objectStore(this.storeName).delete(id);
+
+      if (db.objectStoreNames.contains('audio_blobs')) {
+        const blobsStore = tx.objectStore('audio_blobs');
+        if (song.vocalsFilename) blobsStore.delete(song.vocalsFilename);
+        if (song.vocalsTrimmedFilename) blobsStore.delete(song.vocalsTrimmedFilename);
+        if (song.instrumentalFilename) blobsStore.delete(song.instrumentalFilename);
+      }
 
       await new Promise<void>((resolve, reject) => {
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
       });
-    } catch {}
-
-    // Deselect if active
-    if (this.selectedSongForPlayback()?.id === id) {
-      this.selectedSongForPlayback.set(null);
+    } catch (err) {
+      console.error('[PureStem Library] IDB deletion error:', err);
     }
 
+    // Sync persisted state
     await this.loadSongs();
   }
 
