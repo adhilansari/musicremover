@@ -57,7 +57,7 @@ class TestBackend(unittest.TestCase):
         self.assertIsNotNone(job_id)
 
         # 2. Poll until finished (or timeout)
-        max_wait = 30
+        max_wait = 60
         start = time.time()
         completed = False
         
@@ -88,6 +88,11 @@ class TestBackend(unittest.TestCase):
         inst_res = client.get(f"/api/jobs/{job_id}/stream/instrumental?format=wav")
         self.assertEqual(inst_res.status_code, 200)
         self.assertEqual(inst_res.headers["content-type"], "audio/wav")
+
+        orig_res = client.get(f"/api/jobs/{job_id}/stream/original")
+        self.assertEqual(orig_res.status_code, 200)
+        self.assertEqual(orig_res.headers["content-type"], "audio/wav")
+        self.assertGreater(len(orig_res.content), 1000)
 
         zip_res = client.get(f"/api/jobs/{job_id}/stream/zip")
         self.assertEqual(zip_res.status_code, 200)

@@ -389,12 +389,8 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
             )
             zf.writestr(f"README_{base_name}.txt", manifest_info)
 
-        # Cleanup original uploaded file to minimize disk footprint immediately
-        if input_path.exists():
-            try:
-                input_path.unlink()
-            except Exception:
-                pass
+        # Retain original uploaded file so user can download the unedited source file;
+        # full cleanup happens when job is purged or session is cleared.
 
         with jobs_lock:
             if jobs[job_id].get("cancelled"):
