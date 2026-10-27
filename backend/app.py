@@ -490,7 +490,9 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
         
         # Check for cookies support (via environment variable, Render secret file, or local file)
         cookie_path = None
+        source_cookie_file = None
         cookies_env = os.environ.get("YOUTUBE_COOKIES") or os.environ.get("COOKIES_TXT")
+
         if cookies_env and cookies_env.strip():
             raw_text = cookies_env.strip()
             # If base64 encoded, decode it
@@ -503,29 +505,37 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
             cookie_file = job_dir / "yt_cookies.txt"
             cookie_file.write_text(raw_text, encoding="utf-8")
             cookie_path = str(cookie_file)
-        elif Path("/etc/secrets/www.youtube.com_cookies.txt").exists():
-            cookie_path = "/etc/secrets/www.youtube.com_cookies.txt"
-        elif Path("/etc/secrets/cookies.txt").exists():
-            cookie_path = "/etc/secrets/cookies.txt"
-        elif Path("/etc/secrets/yt_cookies.txt").exists():
-            cookie_path = "/etc/secrets/yt_cookies.txt"
-        elif Path("/etc/secrets").is_dir() and list(Path("/etc/secrets").glob("*cookie*.txt")):
-            cookie_path = str(next(Path("/etc/secrets").glob("*cookie*.txt")))
-        elif Path("/etc/secrets").is_dir() and list(Path("/etc/secrets").glob("*.txt")):
-            cookie_path = str(next(Path("/etc/secrets").glob("*.txt")))
-        elif (Path(__file__).parent / "www.youtube.com_cookies.txt").exists():
-            cookie_path = str(Path(__file__).parent / "www.youtube.com_cookies.txt")
-        elif (Path.cwd() / "www.youtube.com_cookies.txt").exists():
-            cookie_path = str(Path.cwd() / "www.youtube.com_cookies.txt")
-        elif (Path(__file__).parent / "cookies.txt").exists():
-            cookie_path = str(Path(__file__).parent / "cookies.txt")
-        elif (Path.cwd() / "cookies.txt").exists():
-            cookie_path = str(Path.cwd() / "cookies.txt")
-
-        if cookie_path:
-            logger.info(f"Loaded YouTube authentication cookies from: {cookie_path}")
+            logger.info("Loaded YouTube authentication cookies from environment variable")
         else:
-            logger.info("No YouTube cookies detected; proceeding with public client fallback")
+            # Check secret files or local files
+            candidate_paths = [
+                Path("/etc/secrets/www.youtube.com_cookies.txt"),
+                Path("/etc/secrets/cookies.txt"),
+                Path("/etc/secrets/yt_cookies.txt"),
+                Path(__file__).parent / "www.youtube.com_cookies.txt",
+                Path.cwd() / "www.youtube.com_cookies.txt",
+                Path(__file__).parent / "cookies.txt",
+                Path.cwd() / "cookies.txt",
+            ]
+            if Path("/etc/secrets").is_dir():
+                candidate_paths.extend(list(Path("/etc/secrets").glob("*cookie*.txt")))
+                candidate_paths.extend(list(Path("/etc/secrets").glob("*.txt")))
+
+            for candidate in candidate_paths:
+                if candidate.exists() and candidate.is_file():
+                    source_cookie_file = candidate
+                    break
+
+            if source_cookie_file:
+                # IMPORTANT: Render's /etc/secrets is a read-only filesystem.
+                # yt-dlp attempts to write/update cookies during extraction, causing Errno 30.
+                # Copying to job_dir ensures yt-dlp has a fully writable copy.
+                writable_cookie_file = job_dir / "yt_cookies.txt"
+                shutil.copyfile(str(source_cookie_file), str(writable_cookie_file))
+                cookie_path = str(writable_cookie_file)
+                logger.info(f"Loaded YouTube authentication cookies from {source_cookie_file} (copied to writable {writable_cookie_file})")
+            else:
+                logger.info("No YouTube cookies detected; proceeding with public client fallback")
 
         # Configure multiple player clients (tv_embedded/ios/mweb/android) to bypass YouTube SABR/403 bot blocks
         ydl_opts = {
