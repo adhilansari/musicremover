@@ -537,15 +537,13 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
             else:
                 logger.info("No YouTube cookies detected; proceeding with public client fallback")
 
-        # Configure multiple player clients (tv_embedded/ios/mweb/android) to bypass YouTube SABR/403 bot blocks
-        ydl_opts = {
+        # Force IPv4 to avoid datacenter IPv6 blocks
+        base_ydl_opts = {
             'format': 'bestaudio/best[ext=m4a]/best',
             'outtmpl': out_template,
-            'extractor_args': {
-                'youtube': {
-                    'player_client': ['tv_embedded', 'ios', 'mweb', 'android']
-                }
-            },
+            'source_address': '0.0.0.0',
+            'nocheckcertificate': True,
+            'geo_bypass': True,
             'http_headers': {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
                 'Accept-Language': 'en-US,en;q=0.9',
@@ -557,30 +555,88 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
             'quiet': True,
             'no_warnings': True,
         }
+
+        # Build prioritized strategies
+        strategies = []
+
         if cookie_path:
-            ydl_opts['cookiefile'] = cookie_path
+            # When authenticated session cookies are present:
+            # 1. Standard web client
+            strategies.append({
+                'name': 'web (authenticated)',
+                'cookiefile': cookie_path,
+                'extractor_args': {'youtube': {'player_client': ['web']}}
+            })
+            # 2. Mobile web client (frequently less bot-restricted)
+            strategies.append({
+                'name': 'mweb (authenticated)',
+                'cookiefile': cookie_path,
+                'extractor_args': {'youtube': {'player_client': ['mweb']}}
+            })
+            # 3. Web embedded
+            strategies.append({
+                'name': 'web_embedded (authenticated)',
+                'cookiefile': cookie_path,
+                'extractor_args': {'youtube': {'player_client': ['web_embedded', 'web']}}
+            })
+            # 4. Auto default client with cookies
+            strategies.append({
+                'name': 'default (authenticated)',
+                'cookiefile': cookie_path,
+                'extractor_args': {}
+            })
+
+        # Mobile and TV embedded clients don't use web cookies and often bypass bot blocks
+        strategies.extend([
+            {
+                'name': 'android (public)',
+                'cookiefile': None,
+                'extractor_args': {'youtube': {'player_client': ['android']}}
+            },
+            {
+                'name': 'ios (public)',
+                'cookiefile': None,
+                'extractor_args': {'youtube': {'player_client': ['ios']}}
+            },
+            {
+                'name': 'tv_embedded (public)',
+                'cookiefile': None,
+                'extractor_args': {'youtube': {'player_client': ['tv_embedded']}}
+            },
+            {
+                'name': 'mweb (public)',
+                'cookiefile': None,
+                'extractor_args': {'youtube': {'player_client': ['mweb']}}
+            },
+            {
+                'name': 'default (public)',
+                'cookiefile': None,
+                'extractor_args': {}
+            }
+        ])
 
         raw_title = user_title or 'YouTube Song'
-        clients_to_try = [
-            ['tv_embedded', 'ios', 'mweb'],
-            ['ios'],
-            ['tv'],
-            ['android'],
-            ['web']
-        ]
         extraction_success = False
         last_error = None
 
-        for client_group in clients_to_try:
+        for strategy in strategies:
+            current_opts = dict(base_ydl_opts)
+            if strategy.get('cookiefile'):
+                current_opts['cookiefile'] = strategy['cookiefile']
+            if strategy.get('extractor_args'):
+                current_opts['extractor_args'] = strategy['extractor_args']
+            
             try:
-                ydl_opts['extractor_args']['youtube']['player_client'] = client_group
-                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                logger.info(f"Attempting YouTube extraction strategy: {strategy['name']}")
+                with yt_dlp.YoutubeDL(current_opts) as ydl:
                     info = ydl.extract_info(youtube_url, download=True)
                     raw_title = info.get('title') or raw_title
                     extraction_success = True
+                    logger.info(f"YouTube extraction succeeded with strategy: {strategy['name']}")
                     break
             except Exception as yt_err:
                 last_error = yt_err
+                logger.warning(f"Strategy {strategy['name']} failed: {yt_err}")
                 continue
 
         if not extraction_success and last_error:
@@ -608,8 +664,9 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
 
     except Exception as e:
         err_msg = str(e)
+        logger.error(f"YouTube processing error: {err_msg}")
         if "403" in err_msg or "Forbidden" in err_msg or "bot" in err_msg.lower() or "sign in" in err_msg.lower():
-            friendly_err = "YouTube blocked cloud datacenter extraction (Bot verification required). To separate this song, please upload the audio file directly in 'Direct Audio Upload', or add YOUTUBE_COOKIES to your Render Environment."
+            friendly_err = "YouTube blocked cloud extraction (bot verification required). Tip: Download the audio or use the 'Direct Audio Upload' tab for instant separation!"
         else:
             friendly_err = f"YouTube processing failed: {err_msg}"
 

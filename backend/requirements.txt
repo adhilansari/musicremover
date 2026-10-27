@@ -3,7 +3,7 @@ uvicorn>=0.30.0
 torch>=2.2.0
 torchaudio>=2.2.0
 demucs>=4.1.0
-yt-dlp>=2024.0.0
+yt-dlp
 scipy>=1.12.0
 numpy>=1.26.0
 python-multipart>=0.0.9
