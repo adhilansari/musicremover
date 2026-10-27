@@ -552,9 +552,13 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
                 'key': 'FFmpegExtractAudio',
                 'preferredcodec': 'wav',
             }],
-            'quiet': True,
-            'no_warnings': True,
         }
+
+        # Check for proxy configuration (residential proxy is the #1 permanent bypass for datacenter blocks)
+        proxy_url = os.environ.get("YOUTUBE_PROXY") or os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY")
+        if proxy_url and proxy_url.strip():
+            base_ydl_opts['proxy'] = proxy_url.strip()
+            logger.info("Routing YouTube extraction through configured proxy")
 
         # Build prioritized strategies
         strategies = []
