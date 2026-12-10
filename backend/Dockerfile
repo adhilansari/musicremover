@@ -8,6 +8,7 @@ ENV PYTHONUNBUFFERED=1 \
     HF_HOME=/app/cache/huggingface \
     OMP_NUM_THREADS=1 \
     MKL_NUM_THREADS=1 \
+    PURESTEM_LOW_MEMORY=1 \
     PURESTEM_TEMP_DIR=/app/tmp_jobs \
     DENO_DIR=/opt/deno-cache \
     BGUTIL_SERVER_HOME=/opt/bgutil-ytdlp-pot-provider/server

@@ -105,6 +105,37 @@ class TestBackend(unittest.TestCase):
                 self.assertIn("datacenter IP", str(ctx.exception))
                 self.assertEqual(len(calls), 3)
 
+    def test_low_memory_chunked_separation_helpers(self):
+        import os
+        from unittest.mock import patch
+        from backend.app import _process_chunked_low_memory, get_model
+
+        with tempfile.TemporaryDirectory() as tmp:
+            job_dir = Path(tmp)
+            wav_path = job_dir / "input.wav"
+            wav_path.write_bytes(generate_mock_wav(duration_seconds=3.0).getvalue())
+            model = get_model()
+            orig_dur, trim_dur, has_trimmed = _process_chunked_low_memory(
+                job_id="test-chunked",
+                model=model,
+                input_path=wav_path,
+                job_dir=job_dir,
+                total_duration=3.0,
+                segment_sec=4,
+            )
+            self.assertAlmostEqual(orig_dur, 3.0, delta=0.1)
+            self.assertTrue((job_dir / "vocals.wav").exists())
+            self.assertTrue((job_dir / "vocals_trimmed.wav").exists())
+            self.assertTrue((job_dir / "instrumental.wav").exists())
+            self.assertGreater((job_dir / "vocals.wav").stat().st_size, 10000)
+
+    def test_resolve_cookies_browser_from_file(self):
+        from backend.youtube_extractor import resolve_cookies_browser
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "cookies_browser.txt").write_text("# comment\nedge\n", encoding="utf-8")
+            self.assertEqual(resolve_cookies_browser(base_dir=base), ("edge",))
+
     def test_resolve_cookie_file_ignores_empty_and_copies_valid(self):
         import os
         from unittest.mock import patch

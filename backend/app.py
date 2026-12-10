@@ -11,6 +11,7 @@ Strict Privacy:
 import os
 import gc
 import sys
+import wave
 import uuid
 import time
 import shutil
@@ -245,6 +246,183 @@ def get_job_status(job_id: str):
         zip_available=(job_dir / "tracks.zip").exists()
     )
 
+def _tensor_to_int16_pcm_bytes(tensor: torch.Tensor) -> bytes:
+    """Converts a (channels, samples) float tensor in [-1, 1] to interleaved 16-bit PCM bytes."""
+    import numpy as np
+
+    clipped = torch.clamp(tensor.detach().cpu(), -1.0, 1.0)
+    pcm = (clipped.numpy().T * 32767.0).astype("<i2")
+    return pcm.tobytes()
+
+
+def _write_silence_safe_wav_trimmed(vocals_wav_path: Path, vocals_trimmed_wav_path: Path, sample_rate: int) -> tuple[float, float, bool]:
+    """
+    Runs smart vocal gap trimming from an existing 16-bit PCM WAV file using compact int16/numpy
+    buffers so low-memory containers avoid holding two full-song float32 tensors in RAM.
+    """
+    import numpy as np
+
+    with wave.open(str(vocals_wav_path), "rb") as wf:
+        channels = wf.getnchannels()
+        sampwidth = wf.getsampwidth()
+        sr = wf.getframerate()
+        nframes = wf.getnframes()
+        raw = wf.readframes(nframes)
+
+    if sampwidth != 2 or nframes == 0:
+        shutil.copyfile(str(vocals_wav_path), str(vocals_trimmed_wav_path))
+        dur = round(nframes / max(sr, 1), 2)
+        return dur, dur, False
+
+    audio_i16 = np.frombuffer(raw, dtype="<i2").reshape(-1, channels).T
+    del raw
+    audio_f32 = audio_i16.astype(np.float32) / 32767.0
+    del audio_i16
+
+    trimmed_tensor = remove_long_vocal_gaps(
+        torch.from_numpy(audio_f32),
+        sample_rate=sr,
+        threshold_db=-42.0,
+        min_gap_sec=2.0,
+        target_gap_sec=0.8,
+    )
+    del audio_f32
+    gc.collect()
+
+    orig_dur = round(nframes / sr, 2)
+    trim_dur = round(trimmed_tensor.shape[-1] / sr, 2)
+    has_trimmed = trim_dur < (orig_dur - 0.5)
+
+    pcm_bytes = _tensor_to_int16_pcm_bytes(trimmed_tensor)
+    del trimmed_tensor
+    gc.collect()
+
+    with wave.open(str(vocals_trimmed_wav_path), "wb") as out_wf:
+        out_wf.setnchannels(channels)
+        out_wf.setsampwidth(2)
+        out_wf.setframerate(sr)
+        out_wf.writeframes(pcm_bytes)
+    del pcm_bytes
+    gc.collect()
+
+    return orig_dur, trim_dur, has_trimmed
+
+
+def _process_chunked_low_memory(
+    job_id: str,
+    model: Any,
+    input_path: Path,
+    job_dir: Path,
+    total_duration: float,
+    segment_sec: int,
+) -> tuple[float, float, bool]:
+    """
+    Separates long audio in sequential 25-second windows with 1.5s context overlap and streams
+    stems straight to 16-bit WAV files on disk. Keeps peak RAM O(1) for 512 MB cloud containers.
+    """
+    import demucs.audio
+    import demucs.apply
+
+    sr = model.samplerate
+    channels = model.audio_channels
+    vocals_idx = model.sources.index("vocals")
+    instrumental_indices = [i for i, name in enumerate(model.sources) if name != "vocals"]
+
+    vocals_wav_path = job_dir / "vocals.wav"
+    vocals_trimmed_wav_path = job_dir / "vocals_trimmed.wav"
+    instrumental_wav_path = job_dir / "instrumental.wav"
+
+    chunk_sec = 25.0
+    overlap_sec = 1.5
+    af = demucs.audio.AudioFile(input_path)
+
+    total_written_samples = 0
+    cursor = 0.0
+
+    with wave.open(str(vocals_wav_path), "wb") as v_wf, wave.open(str(instrumental_wav_path), "wb") as i_wf:
+        for wf in (v_wf, i_wf):
+            wf.setnchannels(channels)
+            wf.setsampwidth(2)
+            wf.setframerate(sr)
+
+        while cursor < total_duration - 1e-4:
+            with jobs_lock:
+                if jobs.get(job_id, {}).get("cancelled"):
+                    return 0.0, 0.0, False
+
+            read_start = max(0.0, cursor - overlap_sec)
+            target_end = min(total_duration, cursor + chunk_sec)
+            read_end = min(total_duration, target_end + overlap_sec)
+            read_dur = max(0.1, read_end - read_start)
+
+            wav_chunk = af.read(
+                seek_time=read_start,
+                duration=read_dur,
+                streams=0,
+                samplerate=sr,
+                channels=channels,
+            )
+            if wav_chunk.shape[-1] == 0:
+                break
+
+            ref = wav_chunk.mean(0)
+            ref_mean = ref.mean()
+            ref_std = ref.std() + 1e-8
+            norm_chunk = (wav_chunk - ref_mean) / ref_std
+            audio_tensor = norm_chunk.unsqueeze(0).to(_model_device)
+            del wav_chunk, ref, norm_chunk
+
+            with torch.no_grad():
+                sources = demucs.apply.apply_model(
+                    model,
+                    audio_tensor,
+                    device=_model_device,
+                    progress=False,
+                    shifts=0,
+                    segment=segment_sec,
+                )
+            del audio_tensor
+
+            sources = (sources * ref_std + ref_mean).squeeze(0).cpu()
+
+            left_trim = int(round((cursor - read_start) * sr))
+            expected_keep = int(round((target_end - cursor) * sr))
+            available = max(0, sources.shape[-1] - left_trim)
+            keep_samples = min(expected_keep, available) if target_end < total_duration - 1e-3 else available
+
+            if keep_samples > 0:
+                end_idx = left_trim + keep_samples
+                v_piece = sources[vocals_idx, :, left_trim:end_idx].clone()
+                i_piece = sources[instrumental_indices, :, left_trim:end_idx].sum(dim=0)
+                del sources
+
+                v_clean = apply_gentle_vocal_gate(v_piece, sample_rate=sr)
+                del v_piece
+
+                v_wf.writeframes(_tensor_to_int16_pcm_bytes(v_clean))
+                i_wf.writeframes(_tensor_to_int16_pcm_bytes(i_piece))
+                del v_clean, i_piece
+                total_written_samples += keep_samples
+            else:
+                del sources
+
+            gc.collect()
+            cursor = target_end
+            pct = 40 + int(34 * min(1.0, cursor / max(total_duration, 0.1)))
+            with jobs_lock:
+                if job_id in jobs:
+                    jobs[job_id]["progress"] = min(74, pct)
+
+    with jobs_lock:
+        if jobs.get(job_id, {}).get("cancelled"):
+            return 0.0, 0.0, False
+        if job_id in jobs:
+            jobs[job_id]["stage"] = "Synthesizing Isolated Stems"
+            jobs[job_id]["progress"] = 75
+
+    return _write_silence_safe_wav_trimmed(vocals_wav_path, vocals_trimmed_wav_path, sr)
+
+
 def process_separation_sync(job_id: str, input_path: Path, output_format: str = "both"):
     """
     Executes Demucs separation synchronously in a background thread.
@@ -270,106 +448,136 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
             jobs[job_id]["stage"] = "Decoding Audio File"
             jobs[job_id]["progress"] = 25
 
-        # Load input audio with demucs AudioFile (FFmpeg backend)
-        wav = demucs.audio.AudioFile(input_path).read(
-            streams=0,
-            samplerate=model.samplerate,
-            channels=model.audio_channels
-        )
-
-        duration = wav.shape[-1] / model.samplerate
-        with jobs_lock:
-            if jobs[job_id].get("cancelled"):
-                return
-            jobs[job_id]["duration"] = round(duration, 2)
-            jobs[job_id]["stage"] = "Separating Stems with Transformer"
-            jobs[job_id]["progress"] = 40
-
-        ref = wav.mean(0)
-        ref_mean = ref.mean()
-        ref_std = ref.std() + 1e-8
-        wav = (wav - ref_mean) / ref_std
-
-        # Add batch dimension
-        audio_tensor = wav.unsqueeze(0).to(_model_device)
-        del wav, ref
-
         segment_sec = int(os.environ.get("DEMUCS_SEGMENT", "4" if _model_device == "cpu" else "7"))
+        low_memory_mode = os.environ.get("PURESTEM_LOW_MEMORY", "").strip().lower() in ("1", "true", "yes")
+        af = demucs.audio.AudioFile(input_path)
+        af_duration = af.duration
 
-        # Apply model with memory-efficient segment chunking
-        with torch.no_grad():
-            sources = demucs.apply.apply_model(
-                model,
-                audio_tensor,
-                device=_model_device,
-                progress=False,
-                shifts=0,
-                segment=segment_sec
+        if low_memory_mode and af_duration and af_duration > 30.0:
+            with jobs_lock:
+                if jobs[job_id].get("cancelled"):
+                    return
+                jobs[job_id]["duration"] = round(float(af_duration), 2)
+                jobs[job_id]["stage"] = "Separating Stems with Transformer"
+                jobs[job_id]["progress"] = 40
+
+            orig_dur, trim_dur, has_trimmed = _process_chunked_low_memory(
+                job_id=job_id,
+                model=model,
+                input_path=input_path,
+                job_dir=job_dir,
+                total_duration=float(af_duration),
+                segment_sec=segment_sec,
             )
-        del audio_tensor
-        gc.collect()
-
-        # Normalize back
-        sources = sources * ref_std + ref_mean
-        # Shape: (1, 4, channels, samples) -> (4, channels, samples)
-        sources = sources.squeeze(0).cpu()
-
-        with jobs_lock:
-            if jobs[job_id].get("cancelled"):
-                return
-            jobs[job_id]["stage"] = "Synthesizing Isolated Stems"
-            jobs[job_id]["progress"] = 75
-
-        # Sources names: ['drums', 'bass', 'other', 'vocals']
-        vocals_idx = model.sources.index("vocals")
-        vocals_tensor = sources[vocals_idx].clone()
-
-        # Instrumental is the sum of all non-vocal stems
-        instrumental_indices = [i for i, name in enumerate(model.sources) if name != "vocals"]
-        instrumental_tensor = sources[instrumental_indices].sum(dim=0)
-        del sources
-        gc.collect()
-
-        # Save instrumental immediately and release its tensor before vocal post-processing
-        vocals_wav_path = job_dir / "vocals.wav"
-        vocals_trimmed_wav_path = job_dir / "vocals_trimmed.wav"
-        instrumental_wav_path = job_dir / "instrumental.wav"
-
-        demucs.audio.save_audio(instrumental_tensor, instrumental_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
-        del instrumental_tensor
-        gc.collect()
-
-        # 1. Clean vocal stem with subtle noise gate to silence faint bleed during pauses
-        vocals_clean_tensor = apply_gentle_vocal_gate(vocals_tensor, sample_rate=model.samplerate)
-        orig_dur = round(vocals_tensor.shape[-1] / model.samplerate, 2)
-        del vocals_tensor
-        gc.collect()
-
-        demucs.audio.save_audio(vocals_clean_tensor, vocals_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
-
-        # 2. Smart Vocal Gap Trimming: Shorten non-vocal instrumental pauses (>2s) to natural 0.8s breath pauses
-        vocals_trimmed_tensor = remove_long_vocal_gaps(
-            vocals_clean_tensor,
-            sample_rate=model.samplerate,
-            threshold_db=-42.0,
-            min_gap_sec=2.0,
-            target_gap_sec=0.8
-        )
-        del vocals_clean_tensor
-        gc.collect()
-
-        trim_dur = round(vocals_trimmed_tensor.shape[-1] / model.samplerate, 2)
-        has_trimmed = trim_dur < (orig_dur - 0.5)
-
-        with jobs_lock:
-            if job_id in jobs:
+            with jobs_lock:
+                if jobs.get(job_id, {}).get("cancelled"):
+                    return
                 jobs[job_id]["duration"] = orig_dur
                 jobs[job_id]["trimmed_duration"] = trim_dur
                 jobs[job_id]["has_trimmed_gaps"] = has_trimmed
 
-        demucs.audio.save_audio(vocals_trimmed_tensor, vocals_trimmed_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
-        del vocals_trimmed_tensor
-        gc.collect()
+            vocals_wav_path = job_dir / "vocals.wav"
+            vocals_trimmed_wav_path = job_dir / "vocals_trimmed.wav"
+            instrumental_wav_path = job_dir / "instrumental.wav"
+        else:
+            # Load input audio with demucs AudioFile (FFmpeg backend)
+            wav = af.read(
+                streams=0,
+                samplerate=model.samplerate,
+                channels=model.audio_channels
+            )
+
+            duration = wav.shape[-1] / model.samplerate
+            with jobs_lock:
+                if jobs[job_id].get("cancelled"):
+                    return
+                jobs[job_id]["duration"] = round(duration, 2)
+                jobs[job_id]["stage"] = "Separating Stems with Transformer"
+                jobs[job_id]["progress"] = 40
+
+            ref = wav.mean(0)
+            ref_mean = ref.mean()
+            ref_std = ref.std() + 1e-8
+            wav = (wav - ref_mean) / ref_std
+
+            # Add batch dimension
+            audio_tensor = wav.unsqueeze(0).to(_model_device)
+            del wav, ref
+
+            # Apply model with memory-efficient segment chunking
+            with torch.no_grad():
+                sources = demucs.apply.apply_model(
+                    model,
+                    audio_tensor,
+                    device=_model_device,
+                    progress=False,
+                    shifts=0,
+                    segment=segment_sec
+                )
+            del audio_tensor
+            gc.collect()
+
+            # Normalize back
+            sources = sources * ref_std + ref_mean
+            # Shape: (1, 4, channels, samples) -> (4, channels, samples)
+            sources = sources.squeeze(0).cpu()
+
+            with jobs_lock:
+                if jobs[job_id].get("cancelled"):
+                    return
+                jobs[job_id]["stage"] = "Synthesizing Isolated Stems"
+                jobs[job_id]["progress"] = 75
+
+            # Sources names: ['drums', 'bass', 'other', 'vocals']
+            vocals_idx = model.sources.index("vocals")
+            vocals_tensor = sources[vocals_idx].clone()
+
+            # Instrumental is the sum of all non-vocal stems
+            instrumental_indices = [i for i, name in enumerate(model.sources) if name != "vocals"]
+            instrumental_tensor = sources[instrumental_indices].sum(dim=0)
+            del sources
+            gc.collect()
+
+            # Save instrumental immediately and release its tensor before vocal post-processing
+            vocals_wav_path = job_dir / "vocals.wav"
+            vocals_trimmed_wav_path = job_dir / "vocals_trimmed.wav"
+            instrumental_wav_path = job_dir / "instrumental.wav"
+
+            demucs.audio.save_audio(instrumental_tensor, instrumental_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
+            del instrumental_tensor
+            gc.collect()
+
+            # 1. Clean vocal stem with subtle noise gate to silence faint bleed during pauses
+            vocals_clean_tensor = apply_gentle_vocal_gate(vocals_tensor, sample_rate=model.samplerate)
+            orig_dur = round(vocals_tensor.shape[-1] / model.samplerate, 2)
+            del vocals_tensor
+            gc.collect()
+
+            demucs.audio.save_audio(vocals_clean_tensor, vocals_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
+
+            # 2. Smart Vocal Gap Trimming: Shorten non-vocal instrumental pauses (>2s) to natural 0.8s breath pauses
+            vocals_trimmed_tensor = remove_long_vocal_gaps(
+                vocals_clean_tensor,
+                sample_rate=model.samplerate,
+                threshold_db=-42.0,
+                min_gap_sec=2.0,
+                target_gap_sec=0.8
+            )
+            del vocals_clean_tensor
+            gc.collect()
+
+            trim_dur = round(vocals_trimmed_tensor.shape[-1] / model.samplerate, 2)
+            has_trimmed = trim_dur < (orig_dur - 0.5)
+
+            with jobs_lock:
+                if job_id in jobs:
+                    jobs[job_id]["duration"] = orig_dur
+                    jobs[job_id]["trimmed_duration"] = trim_dur
+                    jobs[job_id]["has_trimmed_gaps"] = has_trimmed
+
+            demucs.audio.save_audio(vocals_trimmed_tensor, vocals_trimmed_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
+            del vocals_trimmed_tensor
+            gc.collect()
 
         with jobs_lock:
             if jobs[job_id].get("cancelled"):
@@ -678,6 +886,37 @@ def cancel_and_cleanup_job(job_id: str):
             jobs[job_id]["status"] = "cancelled"
     purge_job(job_id)
     return {"message": "Job cancelled and temporary files purged.", "job_id": job_id}
+
+
+# Optional standalone desktop mode: serve compiled Angular frontend from PURESTEM_STATIC_DIR or ./web
+def _mount_desktop_static_ui() -> None:
+    static_env = (os.environ.get("PURESTEM_STATIC_DIR") or "").strip()
+    candidates = [
+        Path(static_env) if static_env else None,
+        Path(__file__).resolve().parent.parent / "web",
+        Path.cwd() / "web",
+    ]
+    static_dir = next((p for p in candidates if p is not None and p.is_dir() and (p / "index.html").exists()), None)
+    if not static_dir:
+        return
+
+    logger.info(f"Serving desktop web UI from {static_dir}")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa_fallback(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API endpoint not found")
+        candidate = (static_dir / full_path).resolve()
+        try:
+            candidate.relative_to(static_dir.resolve())
+        except ValueError:
+            raise HTTPException(status_code=404, detail="Not found")
+        if full_path and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(static_dir / "index.html")
+
+
+_mount_desktop_static_ui()
 
 if __name__ == "__main__":
     import os

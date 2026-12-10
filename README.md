@@ -101,6 +101,17 @@ python scripts/start_local.py
 # or double-click start-local.bat
 ```
 
+### Shareable 1-Click Portable Windows App (`PureStem.exe` + `.zip`)
+
+To package the entire frontend, AI backend, embedded Python, PyTorch/HTDemucs model weights, FFmpeg, and Deno into a single shareable `.zip` that anyone can run on Windows with 1 click (no Python/Node/FFmpeg install required):
+
+```bash
+npm run package:desktop
+# or: python scripts/build_desktop_bundle.py
+```
+
+This creates `dist/PureStem-Portable-win64.zip`. The recipient simply extracts it and double-clicks `PureStem.exe` (uses their own home IP, and optionally reads their `www.youtube.com_cookies.txt` or `cookies_browser.txt` placed in the same folder).
+
 ### Manual Setup (Two Terminals)
 
 #### Step 1: Install Dependencies

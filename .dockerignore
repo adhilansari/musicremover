@@ -2,6 +2,7 @@
 node_modules
 .angular
 dist
+build_cache
 .git
 .vscode
 __pycache__

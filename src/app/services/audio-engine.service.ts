@@ -171,13 +171,26 @@ export class AudioEngineService {
   private pollJobCompletion(job_id: string, format: OutputFormat, fallbackName: string): Promise<SeparationResult> {
     return new Promise((resolve, reject) => {
       const startTime = Date.now();
+      let transientErrors = 0;
+      const maxTransientErrors = 4;
 
       this.pollIntervalId = window.setInterval(async () => {
         try {
           const statusRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}`);
-          if (!statusRes.ok) {
-            throw new Error('Lost connection to processing task.');
+          if (statusRes.status === 404) {
+            throw new Error(
+              'Lost connection to processing task (server restarted or job expired). ' +
+              'If using a 512 MB free cloud server, try a shorter track or run locally for full memory.'
+            );
           }
+          if (!statusRes.ok) {
+            transientErrors += 1;
+            if (transientErrors >= maxTransientErrors) {
+              throw new Error(`Lost connection to processing task (HTTP ${statusRes.status}).`);
+            }
+            return;
+          }
+          transientErrors = 0;
 
           const job = await statusRes.json();
           this.progressPercentage.set(job.progress || 0);

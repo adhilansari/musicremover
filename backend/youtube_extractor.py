@@ -41,9 +41,14 @@ def detect_js_runtimes() -> Dict[str, Dict[str, Any]]:
             if deno_bin and Path(deno_bin).exists():
                 runtimes["deno"] = {"path": str(deno_bin)}
         except Exception:
-            scripts_deno = Path(sys.executable).parent / ("deno.exe" if os.name == "nt" else "deno")
-            if scripts_deno.exists():
-                runtimes["deno"] = {"path": str(scripts_deno)}
+            exe_name = "deno.exe" if os.name == "nt" else "deno"
+            for candidate in (
+                Path(sys.executable).parent / exe_name,
+                Path(sys.executable).parent / "Scripts" / exe_name,
+            ):
+                if candidate.exists():
+                    runtimes["deno"] = {"path": str(candidate)}
+                    break
 
     return runtimes
 
@@ -163,6 +168,32 @@ def resolve_cookie_file(job_dir: Path, base_dir: Optional[Path] = None) -> Optio
     return None
 
 
+def resolve_cookies_browser(base_dir: Optional[Path] = None) -> Optional[Tuple[str, ...]]:
+    """
+    Optional desktop-mode browser cookie extraction (e.g. YOUTUBE_COOKIES_BROWSER=edge or cookies_browser.txt).
+    Returns yt-dlp's cookiesfrombrowser tuple, or None if not configured.
+    """
+    browser = (os.environ.get("YOUTUBE_COOKIES_BROWSER") or "").strip()
+    if not browser:
+        base = base_dir or Path(__file__).resolve().parent
+        for cfg in (base / "cookies_browser.txt", Path.cwd() / "cookies_browser.txt"):
+            if cfg.exists() and cfg.is_file():
+                try:
+                    for line in cfg.read_text(encoding="utf-8", errors="ignore").splitlines():
+                        val = line.strip()
+                        if val and not val.startswith("#"):
+                            browser = val
+                            break
+                except Exception:
+                    pass
+            if browser:
+                break
+    if not browser:
+        return None
+    parts = tuple(p.strip() for p in browser.split(":", 1) if p.strip())
+    return parts or None
+
+
 def get_youtube_diagnostics(base_dir: Optional[Path] = None) -> Dict[str, Any]:
     """Returns non-sensitive YouTube extraction capabilities for /api/health."""
     import yt_dlp
@@ -212,6 +243,7 @@ def _build_strategies(
     cookie_path: Optional[str],
     pot_extractor_args: Dict[str, Any],
     chrome_impersonate: Optional[Any],
+    cookies_browser: Optional[Tuple[str, ...]] = None,
 ) -> List[Dict[str, Any]]:
     """Builds prioritized extraction strategies from most reliable to fallback."""
     strategies: List[Dict[str, Any]] = []
@@ -244,6 +276,20 @@ def _build_strategies(
             {
                 "name": "default (authenticated)",
                 "cookiefile": cookie_path,
+                "extractor_args": merge_args(None),
+            },
+        ])
+    elif cookies_browser:
+        strategies.extend([
+            {
+                "name": f"web (browser:{cookies_browser[0]})",
+                "cookiesfrombrowser": cookies_browser,
+                "extractor_args": merge_args({"player_client": ["web"]}),
+                "impersonate": chrome_impersonate,
+            },
+            {
+                "name": f"default (browser:{cookies_browser[0]})",
+                "cookiesfrombrowser": cookies_browser,
                 "extractor_args": merge_args(None),
             },
         ])
@@ -354,6 +400,7 @@ def download_youtube_audio(
 
     out_template = str(job_dir / "input.%(ext)s")
     cookie_path = resolve_cookie_file(job_dir, base_dir=base_dir)
+    cookies_browser = None if cookie_path else resolve_cookies_browser(base_dir=base_dir)
     js_runtimes = detect_js_runtimes()
     pot_info = detect_pot_provider(js_runtimes)
     chrome_impersonate = _get_chrome_impersonate_target()
@@ -406,6 +453,7 @@ def download_youtube_audio(
         cookie_path=cookie_path,
         pot_extractor_args=pot_info["extractor_args"],
         chrome_impersonate=chrome_impersonate,
+        cookies_browser=cookies_browser,
     )
 
     raw_title = user_title or "YouTube Song"
@@ -418,6 +466,8 @@ def download_youtube_audio(
         current_opts = dict(base_ydl_opts)
         if strategy.get("cookiefile"):
             current_opts["cookiefile"] = strategy["cookiefile"]
+        if strategy.get("cookiesfrombrowser"):
+            current_opts["cookiesfrombrowser"] = strategy["cookiesfrombrowser"]
         if strategy.get("extractor_args"):
             current_opts["extractor_args"] = strategy["extractor_args"]
         if strategy.get("impersonate") is not None:
