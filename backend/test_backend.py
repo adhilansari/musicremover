@@ -75,6 +75,36 @@ class TestBackend(unittest.TestCase):
                 self.assertIn("youtubepot-bgutilscript", pot["extractor_args"])
                 self.assertEqual(pot["extractor_args"]["youtubepot-bgutilscript"]["server_home"], [str(server_dir)])
 
+    def test_fast_fail_on_consecutive_public_ip_blocks(self):
+        from unittest.mock import patch
+        from backend.youtube_extractor import download_youtube_audio
+
+        calls = []
+
+        class FailingYDL:
+            def __init__(self, opts):
+                self.opts = opts
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def extract_info(self, url, download=True):
+                calls.append(self.opts.get("extractor_args", {}))
+                raise RuntimeError("ERROR: [youtube] ETqXUBFZpkE: Failed to extract any player response")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            job_dir = Path(tmp)
+            with patch("pathlib.Path.cwd", return_value=job_dir), \
+                 patch("backend.youtube_extractor.resolve_cookie_file", return_value=None), \
+                 patch("yt_dlp.YoutubeDL", FailingYDL):
+                with self.assertRaises(RuntimeError) as ctx:
+                    download_youtube_audio("https://www.youtube.com/watch?v=ETqXUBFZpkE", job_dir, base_dir=job_dir)
+                self.assertIn("datacenter IP", str(ctx.exception))
+                self.assertEqual(len(calls), 3)
+
     def test_resolve_cookie_file_ignores_empty_and_copies_valid(self):
         import os
         from unittest.mock import patch

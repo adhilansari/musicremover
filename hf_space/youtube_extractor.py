@@ -375,9 +375,9 @@ def download_youtube_audio(
         "source_address": "0.0.0.0",
         "nocheckcertificate": True,
         "geo_bypass": True,
-        "retries": 2,
-        "fragment_retries": 2,
-        "socket_timeout": 20,
+        "retries": 1,
+        "fragment_retries": 1,
+        "socket_timeout": 15,
         "remote_components": ["ejs:github"],
         "http_headers": {
             "Accept-Language": "en-US,en;q=0.9",
@@ -410,6 +410,7 @@ def download_youtube_audio(
 
     raw_title = user_title or "YouTube Song"
     errors: List[Tuple[str, str]] = []
+    public_ip_block_streak = 0
 
     for strategy in strategies:
         if is_cancelled and is_cancelled():
@@ -433,6 +434,24 @@ def download_youtube_audio(
             err_str = str(yt_err)
             errors.append((strategy["name"], err_str))
             logger.warning(f"Strategy {strategy['name']} failed: {err_str}")
+
+            err_lower = err_str.lower()
+            is_ip_block = any(
+                marker in err_lower
+                for marker in (
+                    "failed to extract any player response",
+                    "http error 429",
+                    "too many requests",
+                    "http error 403",
+                )
+            )
+            if "(public)" in strategy["name"] and is_ip_block:
+                public_ip_block_streak += 1
+                if public_ip_block_streak >= 3:
+                    logger.warning("Aborting remaining strategies after 3 consecutive public IP/rate-limit blocks")
+                    break
+            else:
+                public_ip_block_streak = 0
             continue
 
     raise RuntimeError(format_youtube_error(errors))
