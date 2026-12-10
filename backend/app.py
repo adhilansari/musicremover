@@ -9,6 +9,7 @@ Strict Privacy:
 """
 
 import os
+import gc
 import sys
 import uuid
 import time
@@ -52,8 +53,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Working directory for transient jobs
-TEMP_BASE_DIR = Path(tempfile.gettempdir()) / "purestem_jobs"
+# Working directory for transient jobs (use PURESTEM_TEMP_DIR in containers to avoid tmpfs RAM pressure)
+_temp_root = os.environ.get("PURESTEM_TEMP_DIR")
+TEMP_BASE_DIR = Path(_temp_root) if _temp_root else (Path(tempfile.gettempdir()) / "purestem_jobs")
 TEMP_BASE_DIR.mkdir(parents=True, exist_ok=True)
 
 def clean_and_sanitize_filename(name: str) -> str:
@@ -284,12 +286,17 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
             jobs[job_id]["progress"] = 40
 
         ref = wav.mean(0)
-        wav = (wav - ref.mean()) / ref.std()
+        ref_mean = ref.mean()
+        ref_std = ref.std() + 1e-8
+        wav = (wav - ref_mean) / ref_std
 
         # Add batch dimension
         audio_tensor = wav.unsqueeze(0).to(_model_device)
+        del wav, ref
 
-        # Apply model with memory-efficient 7-second segment chunking
+        segment_sec = int(os.environ.get("DEMUCS_SEGMENT", "4" if _model_device == "cpu" else "7"))
+
+        # Apply model with memory-efficient segment chunking
         with torch.no_grad():
             sources = demucs.apply.apply_model(
                 model,
@@ -297,11 +304,13 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
                 device=_model_device,
                 progress=False,
                 shifts=0,
-                segment=7
+                segment=segment_sec
             )
+        del audio_tensor
+        gc.collect()
 
         # Normalize back
-        sources = sources * ref.std() + ref.mean()
+        sources = sources * ref_std + ref_mean
         # Shape: (1, 4, channels, samples) -> (4, channels, samples)
         sources = sources.squeeze(0).cpu()
 
@@ -313,14 +322,30 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
 
         # Sources names: ['drums', 'bass', 'other', 'vocals']
         vocals_idx = model.sources.index("vocals")
-        vocals_tensor = sources[vocals_idx]
+        vocals_tensor = sources[vocals_idx].clone()
 
         # Instrumental is the sum of all non-vocal stems
         instrumental_indices = [i for i, name in enumerate(model.sources) if name != "vocals"]
         instrumental_tensor = sources[instrumental_indices].sum(dim=0)
+        del sources
+        gc.collect()
+
+        # Save instrumental immediately and release its tensor before vocal post-processing
+        vocals_wav_path = job_dir / "vocals.wav"
+        vocals_trimmed_wav_path = job_dir / "vocals_trimmed.wav"
+        instrumental_wav_path = job_dir / "instrumental.wav"
+
+        demucs.audio.save_audio(instrumental_tensor, instrumental_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
+        del instrumental_tensor
+        gc.collect()
 
         # 1. Clean vocal stem with subtle noise gate to silence faint bleed during pauses
         vocals_clean_tensor = apply_gentle_vocal_gate(vocals_tensor, sample_rate=model.samplerate)
+        orig_dur = round(vocals_tensor.shape[-1] / model.samplerate, 2)
+        del vocals_tensor
+        gc.collect()
+
+        demucs.audio.save_audio(vocals_clean_tensor, vocals_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
 
         # 2. Smart Vocal Gap Trimming: Shorten non-vocal instrumental pauses (>2s) to natural 0.8s breath pauses
         vocals_trimmed_tensor = remove_long_vocal_gaps(
@@ -330,8 +355,9 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
             min_gap_sec=2.0,
             target_gap_sec=0.8
         )
+        del vocals_clean_tensor
+        gc.collect()
 
-        orig_dur = round(vocals_tensor.shape[-1] / model.samplerate, 2)
         trim_dur = round(vocals_trimmed_tensor.shape[-1] / model.samplerate, 2)
         has_trimmed = trim_dur < (orig_dur - 0.5)
 
@@ -341,14 +367,9 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
                 jobs[job_id]["trimmed_duration"] = trim_dur
                 jobs[job_id]["has_trimmed_gaps"] = has_trimmed
 
-        # Save WAV files
-        vocals_wav_path = job_dir / "vocals.wav"
-        vocals_trimmed_wav_path = job_dir / "vocals_trimmed.wav"
-        instrumental_wav_path = job_dir / "instrumental.wav"
-
-        demucs.audio.save_audio(vocals_clean_tensor, vocals_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
         demucs.audio.save_audio(vocals_trimmed_tensor, vocals_trimmed_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
-        demucs.audio.save_audio(instrumental_tensor, instrumental_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
+        del vocals_trimmed_tensor
+        gc.collect()
 
         with jobs_lock:
             if jobs[job_id].get("cancelled"):

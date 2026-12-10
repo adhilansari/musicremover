@@ -5,6 +5,10 @@ ENV PYTHONUNBUFFERED=1 \
     PORT=8000 \
     HOST=0.0.0.0 \
     TORCH_HOME=/app/cache/torch \
+    HF_HOME=/app/cache/huggingface \
+    OMP_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    PURESTEM_TEMP_DIR=/app/tmp_jobs \
     DENO_DIR=/opt/deno-cache \
     BGUTIL_SERVER_HOME=/opt/bgutil-ytdlp-pot-provider/server
 
@@ -35,7 +39,7 @@ COPY . .
 RUN python -c "import demucs.pretrained; demucs.pretrained.get_model('htdemucs')"
 
 RUN useradd -m -u 1000 appuser && \
-    mkdir -p /app/cache /tmp/purestem_jobs && \
+    mkdir -p /app/cache /app/tmp_jobs /tmp/purestem_jobs && \
     chown -R appuser:appuser /app /tmp/purestem_jobs /opt/bgutil-ytdlp-pot-provider /opt/deno-cache
 USER appuser
 
