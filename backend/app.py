@@ -78,6 +78,12 @@ model_lock = threading.Lock()
 _demucs_model = None
 _model_device = "cuda" if torch.cuda.is_available() else "cpu"
 
+if _model_device == "cpu" and os.environ.get("PURESTEM_LOW_MEMORY", "").strip().lower() in ("1", "true", "yes"):
+    try:
+        torch.set_num_threads(1)
+    except Exception:
+        pass
+
 def get_model():
     global _demucs_model
     with model_lock:
@@ -123,7 +129,7 @@ def purge_job(job_id: str):
             pass
 
 @app.get("/api/health")
-def health_check():
+async def health_check():
     """Returns engine health, device, and memory info."""
     model_loaded = _demucs_model is not None
     yt_diag = {}
@@ -221,7 +227,7 @@ class JobStatusResponse(BaseModel):
     zip_available: bool = False
 
 @app.get("/api/jobs/{job_id}", response_model=JobStatusResponse)
-def get_job_status(job_id: str):
+async def get_job_status(job_id: str):
     with jobs_lock:
         job = jobs.get(job_id)
     if not job:

@@ -36,7 +36,8 @@ export class AudioEngineService {
   }
 
   private worker: Worker | null = null;
-  private pollIntervalId: number | null = null;
+  private pollTimeoutId: number | null = null;
+  private pollCancelled = false;
 
   readonly activeEngine = signal<ProcessingEngineType>('local-ai');
   readonly backendHealth = signal<EngineHealth>({
@@ -172,11 +173,31 @@ export class AudioEngineService {
     return new Promise((resolve, reject) => {
       const startTime = Date.now();
       let transientErrors = 0;
-      const maxTransientErrors = 4;
+      const maxTransientErrors = 12;
+      this.pollCancelled = false;
 
-      this.pollIntervalId = window.setInterval(async () => {
+      const scheduleNext = (delayMs: number) => {
+        if (this.pollCancelled) return;
+        this.pollTimeoutId = window.setTimeout(pollOnce, delayMs);
+      };
+
+      const pollOnce = async () => {
+        if (this.pollCancelled) return;
         try {
-          const statusRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}`);
+          const controller = new AbortController();
+          const reqTimeout = window.setTimeout(() => controller.abort(), 8000);
+          let statusRes: Response;
+          try {
+            statusRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}`, {
+              signal: controller.signal,
+              cache: 'no-store'
+            });
+          } finally {
+            clearTimeout(reqTimeout);
+          }
+
+          if (this.pollCancelled) return;
+
           if (statusRes.status === 404) {
             throw new Error(
               'Lost connection to processing task (server restarted or job expired). ' +
@@ -188,6 +209,7 @@ export class AudioEngineService {
             if (transientErrors >= maxTransientErrors) {
               throw new Error(`Lost connection to processing task (HTTP ${statusRes.status}).`);
             }
+            scheduleNext(2000);
             return;
           }
           transientErrors = 0;
@@ -305,15 +327,27 @@ export class AudioEngineService {
             this.clearPolling();
             this.processingStatus.set('cancelled');
             reject(new Error('Job was cancelled.'));
+          } else {
+            scheduleNext(1500);
           }
         } catch (err) {
+          const isAbortOrNetwork = err instanceof DOMException || err instanceof TypeError;
+          if (isAbortOrNetwork && !this.pollCancelled) {
+            transientErrors += 1;
+            if (transientErrors < maxTransientErrors) {
+              scheduleNext(2000);
+              return;
+            }
+          }
           this.clearPolling();
           this.processingStatus.set('failed');
           const msg = err instanceof Error ? err.message : 'Separation error occurred';
           this.errorMessage.set(msg);
           reject(err);
         }
-      }, 700);
+      };
+
+      scheduleNext(700);
     });
   }
 
@@ -473,9 +507,10 @@ export class AudioEngineService {
   }
 
   private clearPolling(): void {
-    if (this.pollIntervalId !== null) {
-      clearInterval(this.pollIntervalId);
-      this.pollIntervalId = null;
+    this.pollCancelled = true;
+    if (this.pollTimeoutId !== null) {
+      clearTimeout(this.pollTimeoutId);
+      this.pollTimeoutId = null;
     }
   }
 

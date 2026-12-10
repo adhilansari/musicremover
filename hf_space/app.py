@@ -122,7 +122,7 @@ def purge_job(job_id: str):
             pass
 
 @app.get("/api/health")
-def health_check():
+async def health_check():
     """Returns engine health, device, and memory info."""
     model_loaded = _demucs_model is not None
     yt_diag = {}
@@ -220,7 +220,7 @@ class JobStatusResponse(BaseModel):
     zip_available: bool = False
 
 @app.get("/api/jobs/{job_id}", response_model=JobStatusResponse)
-def get_job_status(job_id: str):
+async def get_job_status(job_id: str):
     with jobs_lock:
         job = jobs.get(job_id)
     if not job:
