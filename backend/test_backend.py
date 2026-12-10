@@ -9,9 +9,15 @@ import unittest
 import math
 import wave
 import struct
+import tempfile
 from pathlib import Path
 from fastapi.testclient import TestClient
 from backend.app import app, TEMP_BASE_DIR
+from backend.youtube_extractor import (
+    _build_strategies,
+    format_youtube_error,
+    resolve_cookie_file,
+)
 
 client = TestClient(app)
 
@@ -40,6 +46,41 @@ class TestBackend(unittest.TestCase):
         self.assertEqual(data["status"], "ready")
         self.assertIn("engine", data)
         self.assertIn("privacy", data)
+        self.assertIn("youtube", data)
+        self.assertIn("yt_dlp_version", data["youtube"])
+
+    def test_youtube_error_classification_and_strategies(self):
+        err = format_youtube_error([
+            ("android_vr (public)", "ERROR: [youtube] ETqXUBFZpkE: Failed to extract any player response")
+        ])
+        self.assertIn("datacenter IP", err)
+        self.assertIn("Direct Audio Upload", err)
+
+        strategies = _build_strategies(cookie_path=None, pot_extractor_args={}, chrome_impersonate=None)
+        client_names = [s["name"] for s in strategies]
+        self.assertIn("android_vr (public)", client_names)
+        self.assertNotIn("tv_embedded (public)", client_names)
+
+    def test_resolve_cookie_file_ignores_empty_and_copies_valid(self):
+        import os
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            job_dir = Path(tmp)
+            old_env = os.environ.get("YOUTUBE_COOKIES")
+            try:
+                with patch("pathlib.Path.cwd", return_value=job_dir):
+                    os.environ["YOUTUBE_COOKIES"] = "# Netscape HTTP Cookie File\n# empty only"
+                    self.assertIsNone(resolve_cookie_file(job_dir, base_dir=job_dir))
+
+                    os.environ["YOUTUBE_COOKIES"] = "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tVISITOR_INFO1_LIVE\tabc123"
+                    resolved = resolve_cookie_file(job_dir, base_dir=job_dir)
+                    self.assertIsNotNone(resolved)
+                    self.assertTrue(Path(resolved).exists())
+            finally:
+                if old_env is None:
+                    os.environ.pop("YOUTUBE_COOKIES", None)
+                else:
+                    os.environ["YOUTUBE_COOKIES"] = old_env
 
     def test_reject_unsupported_format(self):
         fake_file = io.BytesIO(b"fake image data")

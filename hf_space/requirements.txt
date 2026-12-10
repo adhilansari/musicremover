@@ -4,7 +4,8 @@ gradio>=4.0.0
 torch>=2.2.0
 torchaudio>=2.2.0
 demucs>=4.1.0
-yt-dlp>=2024.0.0
+yt-dlp[default,deno,curl-cffi]>=2026.0.0
+bgutil-ytdlp-pot-provider==2.0.2
 scipy>=1.12.0
 numpy>=1.26.0
 python-multipart>=0.0.9

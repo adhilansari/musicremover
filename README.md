@@ -85,7 +85,25 @@
 
 ---
 
-### Step 1: Install Frontend Dependencies
+### Quick Start (Recommended — Single Command)
+
+Start both the AI Backend (`http://127.0.0.1:8000`) and Angular Frontend (`http://127.0.0.1:4200`) together with one command:
+
+```bash
+# Option A: npm script
+npm run dev
+
+# Option B: Python launcher directly (supports --reload, --no-open, --check)
+python scripts/start_local.py
+
+# Option C: Windows double-click or PowerShell
+.\start-local.ps1
+# or double-click start-local.bat
+```
+
+### Manual Setup (Two Terminals)
+
+#### Step 1: Install Dependencies
 
 ```bash
 cd musicremover
@@ -142,6 +160,14 @@ The repository includes a production-ready [`Dockerfile`](Dockerfile) with `ffmp
 3. Select **Docker** environment and **Free** instance type.
 4. Click **Deploy Web Service**.
 5. Copy your Render URL and connect it in the frontend via **Server URL** or in [`src/environments/environment.prod.ts`](src/environments/environment.prod.ts).
+
+#### Cloud YouTube Extraction Notes (Render / HF Spaces)
+
+YouTube actively blocks shared datacenter IPs from anonymous extraction (`Failed to extract any player response` / bot verification). The Docker image includes **Deno**, **`yt-dlp[default,curl-cffi]`** (with `yt-dlp-ejs`), and **`bgutil-ytdlp-pot-provider`** (PO Token generator in Deno script mode) out of the box. If your cloud IP range is still restricted by YouTube, configure one of these optional environment variables on Render:
+
+- `YOUTUBE_PROXY`: Residential/ISP proxy URL (most reliable on datacenter hosts)
+- `YOUTUBE_COOKIES`: Fresh Netscape `cookies.txt` content (or base64-encoded), or upload `/etc/secrets/www.youtube.com_cookies.txt` as a Render Secret File
+- `POT_PROVIDER_URL`: External `bgutil` PO-token server URL if you prefer an external HTTP provider
 
 ---
 

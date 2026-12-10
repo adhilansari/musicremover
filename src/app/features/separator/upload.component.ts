@@ -506,6 +506,7 @@ export class UploadComponent {
       id: `yt-${Date.now()}`,
       sourceType: 'youtube',
       youtubeUrl: url,
+      youtubeMetadata: meta ?? undefined,
       metadata: {
         name: meta?.title || 'YouTube Track',
         size: 0,

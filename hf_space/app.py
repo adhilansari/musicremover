@@ -16,8 +16,12 @@ import shutil
 import asyncio
 import tempfile
 import threading
+import logging
 from pathlib import Path
 from typing import Dict, Any, Optional
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logger = logging.getLogger("purestem")
 
 import torch
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, BackgroundTasks
@@ -27,8 +31,10 @@ from pydantic import BaseModel
 
 try:
     from backend.audio_utils import remove_long_vocal_gaps, apply_gentle_vocal_gate
+    from backend.youtube_extractor import download_youtube_audio, get_youtube_diagnostics
 except ImportError:
     from audio_utils import remove_long_vocal_gaps, apply_gentle_vocal_gate
+    from youtube_extractor import download_youtube_audio, get_youtube_diagnostics
 
 # Initialize FastAPI
 app = FastAPI(
@@ -117,13 +123,19 @@ def purge_job(job_id: str):
 def health_check():
     """Returns engine health, device, and memory info."""
     model_loaded = _demucs_model is not None
+    yt_diag = {}
+    try:
+        yt_diag = get_youtube_diagnostics(base_dir=Path(__file__).resolve().parent)
+    except Exception:
+        pass
     return {
         "status": "ready",
         "engine": "HTDemucs (Hybrid Transformer)",
         "device": _model_device,
         "model_loaded": model_loaded,
         "torch_version": torch.__version__,
-        "privacy": "Zero-retention temporary storage"
+        "privacy": "Zero-retention temporary storage",
+        "youtube": yt_diag,
     }
 
 def extract_youtube_id(url: str) -> Optional[str]:
@@ -481,41 +493,20 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
             jobs[job_id]["stage"] = "Extracting Audio from YouTube Stream"
             jobs[job_id]["progress"] = 10
 
-        import yt_dlp
-        out_template = str(job_dir / "input.%(ext)s")
-        
-        # Configure multiple player clients (android/ios/mweb) to bypass YouTube SABR/403 bot blocks
-        ydl_opts = {
-            'format': 'bestaudio/best[ext=m4a]/best',
-            'outtmpl': out_template,
-            'extractor_args': {
-                'youtube': {
-                    'player_client': ['android', 'ios', 'mweb', 'web']
-                }
-            },
-            'http_headers': {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36',
-                'Accept-Language': 'en-US,en;q=0.9',
-            },
-            'postprocessors': [{
-                'key': 'FFmpegExtractAudio',
-                'preferredcodec': 'wav',
-            }],
-            'quiet': True,
-            'no_warnings': True,
-        }
+        def _is_cancelled() -> bool:
+            with jobs_lock:
+                return bool(jobs.get(job_id, {}).get("cancelled"))
 
-        raw_title = user_title or 'YouTube Song'
-        try:
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(youtube_url, download=True)
-                raw_title = info.get('title') or raw_title
-        except Exception as yt_err:
-            # Fallback retry with mweb/ios client if android gave error
-            ydl_opts['extractor_args']['youtube']['player_client'] = ['ios', 'mweb']
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(youtube_url, download=True)
-                raw_title = info.get('title') or raw_title
+        raw_title = download_youtube_audio(
+            youtube_url=youtube_url,
+            job_dir=job_dir,
+            user_title=user_title,
+            base_dir=Path(__file__).resolve().parent,
+            is_cancelled=_is_cancelled,
+        )
+
+        if _is_cancelled():
+            return
 
         clean_title = clean_and_sanitize_filename(raw_title)
 
@@ -528,7 +519,7 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
         input_wav = job_dir / "input.wav"
         if not input_wav.exists():
             # If named something else, find any audio in job_dir
-            audio_files = list(job_dir.glob("input.*"))
+            audio_files = [p for p in job_dir.glob("input.*") if p.suffix != ".part"]
             if audio_files:
                 input_wav = audio_files[0]
             else:
@@ -539,16 +530,12 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
 
     except Exception as e:
         err_msg = str(e)
-        if "403" in err_msg or "Forbidden" in err_msg:
-            friendly_err = "YouTube temporarily blocked stream extraction (HTTP 403 Forbidden). Please upload your audio file directly in the 'Direct Audio Upload' tab."
-        else:
-            friendly_err = f"YouTube processing failed: {err_msg}"
-
-        print(f"[YouTube Processing Error for {job_id}]: {friendly_err}", file=sys.stderr)
+        logger.error(f"YouTube processing error: {err_msg}")
+        print(f"[YouTube Processing Error for {job_id}]: {err_msg}", file=sys.stderr)
         with jobs_lock:
             if job_id in jobs:
                 jobs[job_id]["status"] = "failed"
-                jobs[job_id]["error"] = friendly_err
+                jobs[job_id]["error"] = err_msg
                 jobs[job_id]["stage"] = "Failed"
 
 @app.post("/api/jobs/youtube")
@@ -673,6 +660,7 @@ def cancel_and_cleanup_job(job_id: str):
 
 # Mount Gradio interface at root for Hugging Face Spaces Gradio SDK compatibility
 try:
+    # pyrefly: ignore[missing-import]
     import gradio as gr
     with gr.Blocks(title="PureStem Audio Engine") as demo:
         gr.Markdown("# 🎵 PureStem AI Audio Separation Engine")

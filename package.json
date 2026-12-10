@@ -4,6 +4,8 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "dev": "python scripts/start_local.py",
+    "dev:no-open": "python scripts/start_local.py --no-open",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"

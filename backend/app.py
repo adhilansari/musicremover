@@ -31,8 +31,10 @@ from pydantic import BaseModel
 
 try:
     from backend.audio_utils import remove_long_vocal_gaps, apply_gentle_vocal_gate
+    from backend.youtube_extractor import download_youtube_audio, get_youtube_diagnostics
 except ImportError:
     from audio_utils import remove_long_vocal_gaps, apply_gentle_vocal_gate
+    from youtube_extractor import download_youtube_audio, get_youtube_diagnostics
 
 # Initialize FastAPI
 app = FastAPI(
@@ -121,13 +123,19 @@ def purge_job(job_id: str):
 def health_check():
     """Returns engine health, device, and memory info."""
     model_loaded = _demucs_model is not None
+    yt_diag = {}
+    try:
+        yt_diag = get_youtube_diagnostics(base_dir=Path(__file__).resolve().parent)
+    except Exception:
+        pass
     return {
         "status": "ready",
         "engine": "HTDemucs (Hybrid Transformer)",
         "device": _model_device,
         "model_loaded": model_loaded,
         "torch_version": torch.__version__,
-        "privacy": "Zero-retention temporary storage"
+        "privacy": "Zero-retention temporary storage",
+        "youtube": yt_diag,
     }
 
 def extract_youtube_id(url: str) -> Optional[str]:
@@ -485,166 +493,20 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
             jobs[job_id]["stage"] = "Extracting Audio from YouTube Stream"
             jobs[job_id]["progress"] = 10
 
-        import yt_dlp
-        out_template = str(job_dir / "input.%(ext)s")
-        
-        # Check for cookies support (via environment variable, Render secret file, or local file)
-        cookie_path = None
-        source_cookie_file = None
-        cookies_env = os.environ.get("YOUTUBE_COOKIES") or os.environ.get("COOKIES_TXT")
+        def _is_cancelled() -> bool:
+            with jobs_lock:
+                return bool(jobs.get(job_id, {}).get("cancelled"))
 
-        if cookies_env and cookies_env.strip():
-            raw_text = cookies_env.strip()
-            # If base64 encoded, decode it
-            if raw_text.startswith("IyBOZXRzY2FwZQ"): # base64 for '# Netscape'
-                try:
-                    import base64
-                    raw_text = base64.b64decode(raw_text).decode("utf-8")
-                except Exception:
-                    pass
-            cookie_file = job_dir / "yt_cookies.txt"
-            cookie_file.write_text(raw_text, encoding="utf-8")
-            cookie_path = str(cookie_file)
-            logger.info("Loaded YouTube authentication cookies from environment variable")
-        else:
-            # Check secret files or local files
-            candidate_paths = [
-                Path("/etc/secrets/www.youtube.com_cookies.txt"),
-                Path("/etc/secrets/cookies.txt"),
-                Path("/etc/secrets/yt_cookies.txt"),
-                Path(__file__).parent / "www.youtube.com_cookies.txt",
-                Path.cwd() / "www.youtube.com_cookies.txt",
-                Path(__file__).parent / "cookies.txt",
-                Path.cwd() / "cookies.txt",
-            ]
-            if Path("/etc/secrets").is_dir():
-                candidate_paths.extend(list(Path("/etc/secrets").glob("*cookie*.txt")))
-                candidate_paths.extend(list(Path("/etc/secrets").glob("*.txt")))
+        raw_title = download_youtube_audio(
+            youtube_url=youtube_url,
+            job_dir=job_dir,
+            user_title=user_title,
+            base_dir=Path(__file__).resolve().parent,
+            is_cancelled=_is_cancelled,
+        )
 
-            for candidate in candidate_paths:
-                if candidate.exists() and candidate.is_file():
-                    source_cookie_file = candidate
-                    break
-
-            if source_cookie_file:
-                # IMPORTANT: Render's /etc/secrets is a read-only filesystem.
-                # yt-dlp attempts to write/update cookies during extraction, causing Errno 30.
-                # Copying to job_dir ensures yt-dlp has a fully writable copy.
-                writable_cookie_file = job_dir / "yt_cookies.txt"
-                shutil.copyfile(str(source_cookie_file), str(writable_cookie_file))
-                cookie_path = str(writable_cookie_file)
-                logger.info(f"Loaded YouTube authentication cookies from {source_cookie_file} (copied to writable {writable_cookie_file})")
-            else:
-                logger.info("No YouTube cookies detected; proceeding with public client fallback")
-
-        # Force IPv4 to avoid datacenter IPv6 blocks
-        base_ydl_opts = {
-            'format': 'bestaudio/best[ext=m4a]/best',
-            'outtmpl': out_template,
-            'source_address': '0.0.0.0',
-            'nocheckcertificate': True,
-            'geo_bypass': True,
-            'http_headers': {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-                'Accept-Language': 'en-US,en;q=0.9',
-            },
-            'postprocessors': [{
-                'key': 'FFmpegExtractAudio',
-                'preferredcodec': 'wav',
-            }],
-        }
-
-        # Check for proxy configuration (residential proxy is the #1 permanent bypass for datacenter blocks)
-        proxy_url = os.environ.get("YOUTUBE_PROXY") or os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY")
-        if proxy_url and proxy_url.strip():
-            base_ydl_opts['proxy'] = proxy_url.strip()
-            logger.info("Routing YouTube extraction through configured proxy")
-
-        # Build prioritized strategies
-        strategies = []
-
-        if cookie_path:
-            # When authenticated session cookies are present:
-            # 1. Standard web client
-            strategies.append({
-                'name': 'web (authenticated)',
-                'cookiefile': cookie_path,
-                'extractor_args': {'youtube': {'player_client': ['web']}}
-            })
-            # 2. Mobile web client (frequently less bot-restricted)
-            strategies.append({
-                'name': 'mweb (authenticated)',
-                'cookiefile': cookie_path,
-                'extractor_args': {'youtube': {'player_client': ['mweb']}}
-            })
-            # 3. Web embedded
-            strategies.append({
-                'name': 'web_embedded (authenticated)',
-                'cookiefile': cookie_path,
-                'extractor_args': {'youtube': {'player_client': ['web_embedded', 'web']}}
-            })
-            # 4. Auto default client with cookies
-            strategies.append({
-                'name': 'default (authenticated)',
-                'cookiefile': cookie_path,
-                'extractor_args': {}
-            })
-
-        # Mobile and TV embedded clients don't use web cookies and often bypass bot blocks
-        strategies.extend([
-            {
-                'name': 'android (public)',
-                'cookiefile': None,
-                'extractor_args': {'youtube': {'player_client': ['android']}}
-            },
-            {
-                'name': 'ios (public)',
-                'cookiefile': None,
-                'extractor_args': {'youtube': {'player_client': ['ios']}}
-            },
-            {
-                'name': 'tv_embedded (public)',
-                'cookiefile': None,
-                'extractor_args': {'youtube': {'player_client': ['tv_embedded']}}
-            },
-            {
-                'name': 'mweb (public)',
-                'cookiefile': None,
-                'extractor_args': {'youtube': {'player_client': ['mweb']}}
-            },
-            {
-                'name': 'default (public)',
-                'cookiefile': None,
-                'extractor_args': {}
-            }
-        ])
-
-        raw_title = user_title or 'YouTube Song'
-        extraction_success = False
-        last_error = None
-
-        for strategy in strategies:
-            current_opts = dict(base_ydl_opts)
-            if strategy.get('cookiefile'):
-                current_opts['cookiefile'] = strategy['cookiefile']
-            if strategy.get('extractor_args'):
-                current_opts['extractor_args'] = strategy['extractor_args']
-            
-            try:
-                logger.info(f"Attempting YouTube extraction strategy: {strategy['name']}")
-                with yt_dlp.YoutubeDL(current_opts) as ydl:
-                    info = ydl.extract_info(youtube_url, download=True)
-                    raw_title = info.get('title') or raw_title
-                    extraction_success = True
-                    logger.info(f"YouTube extraction succeeded with strategy: {strategy['name']}")
-                    break
-            except Exception as yt_err:
-                last_error = yt_err
-                logger.warning(f"Strategy {strategy['name']} failed: {yt_err}")
-                continue
-
-        if not extraction_success and last_error:
-            raise last_error
+        if _is_cancelled():
+            return
 
         clean_title = clean_and_sanitize_filename(raw_title)
 
@@ -657,7 +519,7 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
         input_wav = job_dir / "input.wav"
         if not input_wav.exists():
             # If named something else, find any audio in job_dir
-            audio_files = list(job_dir.glob("input.*"))
+            audio_files = [p for p in job_dir.glob("input.*") if p.suffix != ".part"]
             if audio_files:
                 input_wav = audio_files[0]
             else:
@@ -669,16 +531,11 @@ def process_youtube_separation_sync(job_id: str, youtube_url: str, user_title: O
     except Exception as e:
         err_msg = str(e)
         logger.error(f"YouTube processing error: {err_msg}")
-        if "403" in err_msg or "Forbidden" in err_msg or "bot" in err_msg.lower() or "sign in" in err_msg.lower():
-            friendly_err = "YouTube blocked cloud extraction (bot verification required). Tip: Download the audio or use the 'Direct Audio Upload' tab for instant separation!"
-        else:
-            friendly_err = f"YouTube processing failed: {err_msg}"
-
-        print(f"[YouTube Processing Error for {job_id}]: {friendly_err}", file=sys.stderr)
+        print(f"[YouTube Processing Error for {job_id}]: {err_msg}", file=sys.stderr)
         with jobs_lock:
             if job_id in jobs:
                 jobs[job_id]["status"] = "failed"
-                jobs[job_id]["error"] = friendly_err
+                jobs[job_id]["error"] = err_msg
                 jobs[job_id]["stage"] = "Failed"
 
 @app.post("/api/jobs/youtube")

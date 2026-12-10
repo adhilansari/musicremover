@@ -1,0 +1,12 @@
+# Keep Docker build contexts clean and never bake local secrets/cookies into images
+node_modules
+.angular
+dist
+.git
+.vscode
+__pycache__
+*.pyc
+*cookies.txt
+*.cookie
+.env
+.env.*
