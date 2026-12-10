@@ -50,16 +50,30 @@ class TestBackend(unittest.TestCase):
         self.assertIn("yt_dlp_version", data["youtube"])
 
     def test_youtube_error_classification_and_strategies(self):
+        from unittest.mock import patch
+        from backend.youtube_extractor import detect_pot_provider
+
         err = format_youtube_error([
             ("android_vr (public)", "ERROR: [youtube] ETqXUBFZpkE: Failed to extract any player response")
         ])
         self.assertIn("datacenter IP", err)
         self.assertIn("Direct Audio Upload", err)
+        self.assertIn("android_vr (public)", err)
 
         strategies = _build_strategies(cookie_path=None, pot_extractor_args={}, chrome_impersonate=None)
         client_names = [s["name"] for s in strategies]
         self.assertIn("android_vr (public)", client_names)
         self.assertNotIn("tv_embedded (public)", client_names)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            server_dir = Path(tmp) / "server"
+            (server_dir / "src").mkdir(parents=True)
+            (server_dir / "src" / "generate_once.ts").write_text("// stub", encoding="utf-8")
+            with patch.dict("os.environ", {"BGUTIL_SERVER_HOME": str(server_dir)}, clear=False):
+                pot = detect_pot_provider(js_runtimes={"deno": {"path": "deno"}})
+                self.assertEqual(pot["mode"], "script-deno")
+                self.assertIn("youtubepot-bgutilscript", pot["extractor_args"])
+                self.assertEqual(pot["extractor_args"]["youtubepot-bgutilscript"]["server_home"], [str(server_dir)])
 
     def test_resolve_cookie_file_ignores_empty_and_copies_valid(self):
         import os

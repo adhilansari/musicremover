@@ -12,6 +12,7 @@ Handles:
 from __future__ import annotations
 
 import base64
+import importlib.util
 import logging
 import os
 import shutil
@@ -82,7 +83,7 @@ def detect_pot_provider(js_runtimes: Optional[Dict[str, Dict[str, Any]]] = None)
                 "mode": "script-deno",
                 "detail": str(server_home),
                 "extractor_args": {
-                    "youtubepot-bgutilscript-deno": {"server_home": [str(server_home)]}
+                    "youtubepot-bgutilscript": {"server_home": [str(server_home)]}
                 },
             }
         if "node" in runtimes and (server_home / "build" / "generate_once.js").exists():
@@ -90,7 +91,7 @@ def detect_pot_provider(js_runtimes: Optional[Dict[str, Dict[str, Any]]] = None)
                 "mode": "script-node",
                 "detail": str(server_home),
                 "extractor_args": {
-                    "youtubepot-bgutilscript-node": {"server_home": [str(server_home)]}
+                    "youtubepot-bgutilscript": {"server_home": [str(server_home)]}
                 },
             }
 
@@ -198,7 +199,8 @@ def get_youtube_diagnostics(base_dir: Optional[Path] = None) -> Dict[str, Any]:
 def _get_chrome_impersonate_target() -> Optional[Any]:
     """Returns ImpersonateTarget('chrome') if curl_cffi is available, else None."""
     try:
-        import curl_cffi  # noqa: F401
+        if importlib.util.find_spec("curl_cffi") is None:
+            return None
         from yt_dlp.networking.impersonate import ImpersonateTarget
 
         return ImpersonateTarget(client="chrome")
@@ -321,10 +323,14 @@ def format_youtube_error(errors: List[Tuple[str, str]]) -> str:
     )
 
     if is_bot_or_ip_block:
+        sample_strategy, sample_msg = errors[0]
+        first_line = sample_msg.splitlines()[0].strip()
+        if len(first_line) > 180:
+            first_line = first_line[:177] + "..."
         return (
-            "YouTube blocked cloud server extraction (datacenter IP / bot verification). "
-            "Use the 'Direct Audio Upload' tab for instant separation, connect a local PureStem backend via 'Server URL' "
-            "(http://127.0.0.1:8000), or configure YOUTUBE_PROXY / POT_PROVIDER_URL / fresh YOUTUBE_COOKIES on the server."
+            "YouTube blocked extraction from the cloud server's datacenter IP (bot verification). "
+            "Use the 'Direct Audio Upload' tab for instant separation, connect your local PureStem backend via 'Server URL', "
+            f"or set YOUTUBE_PROXY / fresh YOUTUBE_COOKIES on the backend. [First error ({sample_strategy}): {first_line}]"
         )
 
     last_strategy, last_msg = errors[-1]
