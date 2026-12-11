@@ -25,6 +25,17 @@ from typing import Dict, Any, Optional
 # Disable Gradio SSR Node proxy so it doesn't collide with Uvicorn on port 7860
 os.environ.setdefault("GRADIO_SSR_MODE", "false")
 
+# ZeroGPU requires `import spaces` BEFORE `import torch` or any CUDA-using library
+try:
+    # pyrefly: ignore[missing-import]
+    import spaces  # type: ignore[import-not-found]
+except ImportError:
+    class _SpacesStub:
+        @staticmethod
+        def GPU(fn=None, **_kwargs):
+            return fn if fn is not None else (lambda f: f)
+    spaces = _SpacesStub()  # type: ignore[assignment]
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("purestem")
 
@@ -681,18 +692,6 @@ def cancel_and_cleanup_job(job_id: str):
             jobs[job_id]["status"] = "cancelled"
     purge_job(job_id)
     return {"message": "Job cancelled and temporary files purged.", "job_id": job_id}
-
-# ZeroGPU compatibility: Hugging Face ZeroGPU scans for literal `import spaces` + `@spaces.GPU`
-try:
-    # pyrefly: ignore[missing-import]
-    import spaces  # type: ignore[import-not-found]
-except ImportError:
-    class _SpacesStub:
-        @staticmethod
-        def GPU(fn=None, **_kwargs):
-            return fn if fn is not None else (lambda f: f)
-    spaces = _SpacesStub()  # type: ignore[assignment]
-
 
 @spaces.GPU
 def check_gpu_status() -> str:
