@@ -207,7 +207,10 @@ export class AudioEngineService {
           if (!statusRes.ok) {
             transientErrors += 1;
             if (transientErrors >= maxTransientErrors) {
-              throw new Error(`Lost connection to processing task (HTTP ${statusRes.status}).`);
+              throw new Error(
+                `Lost connection to processing task (HTTP ${statusRes.status} — server timed out or restarted from memory limits). ` +
+                'Use a 16 GB backend (Hugging Face Spaces), switch to In-Browser DSP, or connect a local backend via Server URL.'
+              );
             }
             scheduleNext(2000);
             return;
