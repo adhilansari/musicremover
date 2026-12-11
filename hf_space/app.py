@@ -18,8 +18,12 @@ import asyncio
 import tempfile
 import threading
 import logging
+import importlib
 from pathlib import Path
 from typing import Dict, Any, Optional
+
+# Disable Gradio SSR Node proxy so it doesn't collide with Uvicorn on port 7860
+os.environ.setdefault("GRADIO_SSR_MODE", "false")
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("purestem")
@@ -678,10 +682,28 @@ def cancel_and_cleanup_job(job_id: str):
     purge_job(job_id)
     return {"message": "Job cancelled and temporary files purged.", "job_id": job_id}
 
-# Mount Gradio interface at root for Hugging Face Spaces Gradio SDK compatibility
+# ZeroGPU compatibility: Hugging Face ZeroGPU scans for literal `import spaces` + `@spaces.GPU`
 try:
     # pyrefly: ignore[missing-import]
-    import gradio as gr
+    import spaces  # type: ignore[import-not-found]
+except ImportError:
+    class _SpacesStub:
+        @staticmethod
+        def GPU(fn=None, **_kwargs):
+            return fn if fn is not None else (lambda f: f)
+    spaces = _SpacesStub()  # type: ignore[assignment]
+
+
+@spaces.GPU
+def check_gpu_status() -> str:
+    """ZeroGPU entrypoint so HF Spaces ZeroGPU startup validation succeeds."""
+    dev = "CUDA GPU (" + torch.cuda.get_device_name(0) + ")" if torch.cuda.is_available() else "CPU (16GB RAM)"
+    return f"PureStem Audio Engine active on {dev}"
+
+
+# Mount Gradio interface at root for Hugging Face Spaces Gradio SDK compatibility
+try:
+    gr = importlib.import_module("gradio")
     with gr.Blocks(title="PureStem Audio Engine") as demo:
         gr.Markdown("# 🎵 PureStem AI Audio Separation Engine")
         gr.Markdown(
@@ -689,15 +711,22 @@ try:
             "This Hugging Face Space hosts the AI stem separation backend for the **PureStem** web application.\n\n"
             "- **REST API Docs**: [`/docs`](/docs)\n"
             "- **Health Check**: [`/api/health`](/api/health)\n"
-            "- **Separation Endpoints**: `/api/jobs/upload` & `/api/jobs/youtube`"
+            "- **Separation Endpoints**: `/api/jobs` & `/api/jobs/youtube`"
         )
-    app = gr.mount_gradio_app(app, demo, path="/")
+        status_btn = gr.Button("Check Hardware Status")
+        status_out = gr.Textbox(label="Engine Status", interactive=False)
+        status_btn.click(fn=check_gpu_status, outputs=status_out)
+
+    try:
+        app = gr.mount_gradio_app(app, demo, path="/", ssr_mode=False)
+    except TypeError:
+        app = gr.mount_gradio_app(app, demo, path="/")
 except Exception as e:
     print(f"[Gradio Mount Notice]: {e}")
 
 if __name__ == "__main__":
-    import os
     import uvicorn
     host = os.environ.get("HOST", "0.0.0.0")
-    port = int(os.environ.get("PORT", "7860"))
+    port = int(os.environ.get("GRADIO_SERVER_PORT") or os.environ.get("PORT") or "7860")
+    logger.info(f"Starting PureStem HF Space server on {host}:{port}")
     uvicorn.run(app, host=host, port=port, reload=False)
