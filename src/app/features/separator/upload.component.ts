@@ -439,6 +439,9 @@ import { environment } from '../../../environments/environment';
               </svg>
               <span>
                 Download Windows App (.ZIP)
+                @if (desktopBundleVersion()) {
+                  <span class="opacity-80 font-mono font-normal">{{ desktopBundleVersion() }}</span>
+                }
                 @if (localBundleSizeLabel()) {
                   <span class="opacity-80 font-mono font-normal">({{ localBundleSizeLabel() }})</span>
                 }
@@ -458,7 +461,7 @@ import { environment } from '../../../environments/environment';
                 target="_blank"
                 rel="noopener noreferrer"
                 class="text-[11px] font-medium text-violet-700 dark:text-violet-300 hover:underline text-center sm:text-right">
-                View Windows Release &amp; Setup Guide →
+                View Release Notes &amp; Setup Guide →
               </a>
             }
           </div>
@@ -477,38 +480,72 @@ export class UploadComponent implements OnInit {
   readonly desktopReleasesPageUrl = environment.desktopReleasesPageUrl;
   readonly localBundleAvailable = signal<boolean>(false);
   readonly localBundleSizeLabel = signal<string>('');
+  readonly remoteReleaseUrl = signal<string | null>(null);
+  readonly desktopBundleVersion = signal<string>('');
 
   ngOnInit(): void {
-    this.probeLocalDesktopBundle();
+    this.probeDesktopBundleAvailability();
   }
 
-  private async probeLocalDesktopBundle(): Promise<void> {
+  private async probeDesktopBundleAvailability(): Promise<void> {
     if (typeof fetch === 'undefined') return;
-    try {
-      const controller = new AbortController();
-      const tid = window.setTimeout(() => controller.abort(), 2500);
-      const res = await fetch(`${this.engineService.backendApiUrl}/api/desktop/info`, { signal: controller.signal });
-      clearTimeout(tid);
-      if (res.ok) {
-        const info = await res.json();
-        if (info?.available) {
-          this.localBundleAvailable.set(true);
-          if (info.size_bytes > 0) {
-            const mb = Math.round(info.size_bytes / (1024 * 1024));
-            this.localBundleSizeLabel.set(`${mb} MB`);
+    // Probe local backend and GitHub latest release metadata in parallel to show version/size badge
+    const checkLocal = async () => {
+      try {
+        const controller = new AbortController();
+        const tid = window.setTimeout(() => controller.abort(), 2500);
+        const res = await fetch(`${this.engineService.backendApiUrl}/api/desktop/info`, { signal: controller.signal });
+        clearTimeout(tid);
+        if (res.ok) {
+          const info = await res.json();
+          if (info?.available) {
+            this.localBundleAvailable.set(true);
+            if (info.size_bytes > 0) {
+              const mb = Math.round(info.size_bytes / (1024 * 1024));
+              this.localBundleSizeLabel.set(`${mb} MB`);
+            }
           }
         }
-      }
-    } catch {
-      // Fallback seamlessly to public release URL
-    }
+      } catch {}
+    };
+
+    const checkGitHubRelease = async () => {
+      try {
+        const controller = new AbortController();
+        const tid = window.setTimeout(() => controller.abort(), 3500);
+        const ghRes = await fetch('https://api.github.com/repos/adhilansari/musicremover/releases/latest', {
+          signal: controller.signal,
+          headers: { Accept: 'application/vnd.github+json' }
+        });
+        clearTimeout(tid);
+        if (ghRes.ok) {
+          const release = await ghRes.json();
+          const assets = Array.isArray(release?.assets) ? release.assets : [];
+          const zipAsset = assets.find((a: { name?: string }) =>
+            typeof a?.name === 'string' && a.name.toLowerCase().endsWith('.zip')
+          );
+          if (zipAsset?.browser_download_url) {
+            this.remoteReleaseUrl.set(zipAsset.browser_download_url);
+            if (release?.tag_name) {
+              this.desktopBundleVersion.set(release.tag_name);
+            }
+            if (!this.localBundleAvailable() && zipAsset.size > 0) {
+              const mb = Math.round(zipAsset.size / (1024 * 1024));
+              this.localBundleSizeLabel.set(`${mb} MB`);
+            }
+          }
+        }
+      } catch {}
+    };
+
+    await Promise.all([checkLocal(), checkGitHubRelease()]);
   }
 
   getDesktopDownloadUrl(): string {
     if (this.localBundleAvailable()) {
       return `${this.engineService.backendApiUrl}/api/desktop/download`;
     }
-    return environment.desktopReleaseUrl;
+    return this.remoteReleaseUrl() || environment.desktopReleaseUrl;
   }
 
   readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');

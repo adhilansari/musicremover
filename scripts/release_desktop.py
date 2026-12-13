@@ -51,13 +51,19 @@ def _read_token_from_env_files() -> Optional[str]:
             continue
         for raw_line in p.read_text(encoding="utf-8", errors="replace").splitlines():
             line = raw_line.strip()
-            if not line or line.startswith("#") or "=" not in line:
+            if not line or line.startswith("#"):
                 continue
-            key, val = line.split("=", 1)
-            if key.strip() in ("GITHUB_TOKEN", "GH_TOKEN"):
-                cleaned = val.strip().strip('"').strip("'")
-                if cleaned:
-                    return cleaned
+            if "=" in line:
+                key, val = line.split("=", 1)
+                clean_key = key.strip()
+                if clean_key.startswith("export "):
+                    clean_key = clean_key[7:].strip()
+                if clean_key in ("GITHUB_TOKEN", "GH_TOKEN"):
+                    cleaned = val.strip().strip('"').strip("'")
+                    if cleaned:
+                        return cleaned
+            elif line.startswith(("github_pat_", "ghp_", "gho_")):
+                return line.strip('"').strip("'")
     return None
 
 
@@ -274,6 +280,15 @@ def main() -> int:
         )
         if c_status not in (200, 201):
             print(f"Failed to create release (HTTP {c_status}): {c_data}", file=sys.stderr)
+            if c_status == 403:
+                print(
+                    "\n[HOW TO FIX HTTP 403] Your token is missing permission to create releases.\n"
+                    "  • If using a Fine-grained PAT (github_pat_...): edit the token at GitHub → Settings →\n"
+                    "    Developer settings → Fine-grained tokens → Repository access: adhilansari/musicremover →\n"
+                    "    Repository permissions → Contents: Read and write.\n"
+                    "  • Or create a Classic PAT (ghp_...) with the `repo` checkbox checked.",
+                    file=sys.stderr,
+                )
             return 1
         release = c_data
     elif rel_status == 200:
