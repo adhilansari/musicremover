@@ -1,61 +1,48 @@
-# PureStem — Privacy-First AI Music Remover PWA
+# PureStem — Instrument-Free Voice Player & AI Music Remover
 
-> **Separate Vocals. Keep the Music.**  
-> A production-grade Progressive Web App (PWA) for real AI music source separation with zero cloud retention, no accounts, and direct device downloads.
+> **Love the Song. Silence Every Instrument.**  
+> Listen to any song or YouTube track completely free of background instruments — keeping only crisp, uninterrupted human vocals. Privacy-first Progressive Web App + Portable Windows Desktop App.
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-purestem.vercel.app-7928CA?style=for-the-badge&logo=vercel&logoColor=white)](https://purestem.vercel.app/)
-[![Backend API](https://img.shields.io/badge/Backend%20API-Render%20Cloud-46E3B7?style=for-the-badge&logo=render&logoColor=black)](https://purestem-backend.onrender.com/api/health)
+[![Live Demo](https://img.shields.io/badge/Live%20App-purestem.vercel.app-7928CA?style=for-the-badge&logo=vercel&logoColor=white)](https://purestem.vercel.app/)
+[![Backend API](https://img.shields.io/badge/AI%20Engine-Hugging%20Face%20Spaces-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black)](https://adhilansari-purestem-api.hf.space/api/health)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
 ---
 
-## 🌐 Live Deployments
+## 🌐 Live URLs & Endpoints
 
-- **Frontend (Web Application)**: [https://purestem.vercel.app/](https://purestem.vercel.app/)
-- **Backend (AI Demucs Engine)**: [https://purestem-backend.onrender.com/](https://purestem-backend.onrender.com/)
-- **Backend Health Check**: [https://purestem-backend.onrender.com/api/health](https://purestem-backend.onrender.com/api/health)
-- **Interactive Swagger API Docs**: [https://purestem-backend.onrender.com/docs](https://purestem-backend.onrender.com/docs)
+| Service | URL |
+|---|---|
+| **Frontend Web App (Vercel)** | [https://purestem.vercel.app/](https://purestem.vercel.app/) |
+| **Primary AI Backend (HF Spaces)** | [https://adhilansari-purestem-api.hf.space/](https://adhilansari-purestem-api.hf.space/) |
+| **Backend Health Check** | [https://adhilansari-purestem-api.hf.space/api/health](https://adhilansari-purestem-api.hf.space/api/health) |
+| **Interactive Swagger API Docs** | [https://adhilansari-purestem-api.hf.space/docs](https://adhilansari-purestem-api.hf.space/docs) |
+| **Windows Portable App Releases** | [https://github.com/adhilansari/musicremover/releases](https://github.com/adhilansari/musicremover/releases) |
+
+> [!NOTE]
+> The **Download Windows App (.ZIP)** button in the frontend uses `desktopReleaseUrl` in [`src/environments/environment.prod.ts`](src/environments/environment.prod.ts) (or serves `/api/desktop/download` directly when running locally). If `adhilansari/musicremover` is **private**, public release downloads return `404 Not Found` — either make the repository public and attach `dist/PureStem-Portable-win64.zip` to a Release, or point `desktopReleaseUrl` to a separate public releases repo.
 
 ---
 
 ## 🎵 Features & Capabilities
 
-- **State-of-the-Art Source Separation**:
-  - **Meta HTDemucs Hybrid Transformer Engine**: Real AI separation of songs into isolated vocals and accompaniment stems without volume suppression or center-cancellation artifacts.
-  - **Client-Side Web Audio DSP Engine**: Runs 100% in-browser inside a background Web Worker for private, offline-capable processing on devices without Python.
-- **Smart Vocal Gap Trimming (Continuous Vocals)**:
-  - Automatically identifies long instrumental breaks and non-vocal pauses (> 2.0s) and trims them to 0.8s breath pauses with smooth equal-power cosine crossfading.
-  - Generates both **Original Timing Vocals** and **Gap-Trimmed Continuous Vocals**.
-- **Download Original (Unedited) File**:
-  - Option on the Results screen to download the exact unedited source audio file (both for uploaded tracks and YouTube conversions) without any AI processing or trimming applied.
-- **Background Multitasking & Audio Player**:
-  - Listen to saved songs in the Library while simultaneously separating new tracks in the background.
-  - Persistent volume slider settings, stepper controls, mute toggle, and mini-player banner.
-  - Track shuffle, sequential auto-play, and seamless track looping.
+- **Instrument-Free Vocal Isolation**:
+  - **Meta HTDemucs Hybrid Transformer Engine**: Cleanly lifts away drums, guitars, bass, and synths to isolate pure human voice without phasey center-cancellation artifacts.
+  - **In-Browser Web Audio DSP Engine**: Runs 100% locally inside a client-side Web Worker for instant offline processing when no backend is connected.
+- **Breath-Flow Vocal Mode (Smart Gap Trimming)**:
+  - Automatically detects long non-vocal pauses (> 2.0s) and smoothly trims them down to natural 0.8s breath pauses using equal-power cosine crossfades.
+  - Lets you switch live between **Continuous Vocal (Gaps Trimmed)** and **Original Timing Vocals**.
+- **Mobile-Resilient Resume & Recovery**:
+  - Persists active job metadata in `localStorage` with `visibilitychange` wake-up polling and transient retry tolerance, offering one-tap **Resume Task** / **Retry** if a mobile browser suspends or disconnects.
 - **Offline Device Library**:
-  - Automatically saves isolated tight vocal tracks into device storage via IndexedDB.
-  - Full offline playback capability with no internet connection required.
-  - Delete and management controls with automatic deduplication.
-- **Strict Privacy Architecture**:
-  - No user accounts, registration, passwords, or emails.
-  - No tracking, advertising cookies, or analytics.
-  - **Clear Session**: One-click instant purge of all active buffers, Blob URLs, Web Audio contexts, and transient server scratchpad files.
-  - Automated background sweep purging abandoned server-side jobs after 10 minutes.
-- **Audio Source Ingestion**:
-  - **Direct File Upload**: Supports MP3, WAV, FLAC, M4A, AAC, OGG, and OPUS up to 150MB. Includes drag-and-drop and mobile file picker support.
-  - **YouTube Link Extraction**: Recognizes standard watch URLs, `youtu.be`, and YouTube Shorts. Streams and isolates audio directly on the backend.
-- **Dual Interactive Audio Players**:
-  - Isolated Vocals card & Instrumental Accompaniment card.
-  - Web Audio API real-time frequency analysis.
-  - Mutual-exclusion playback to prevent stem collision.
-  - Fine-grained seek bar, volume control, and time counters.
-- **Export & Direct Downloads**:
-  - Lossless 16-bit PCM WAV export.
-  - High-definition 320kbps MP3 export.
-  - Dual-track bundled `.ZIP` archive with embedded separation manifest.
-- **Installable PWA**:
-  - Modern custom brand vector logo and responsive favicon suite (`favicon.svg`, `apple-touch-icon.png`, PWA icons).
-  - Web App Manifest (`public/manifest.webmanifest`) supporting standalone display mode on iOS, Android, and Desktop.
+  - Automatically saves your isolated continuous vocals locally via OPFS / IndexedDB for offline playback anywhere—with background multitasking, shuffle, repeat modes, persistent volume, and mini-player controls.
+- **Download Original (Unedited) & Vocal Archive**:
+  - Export Lossless 16-bit PCM WAV or 320kbps MP3, download **Vocal Tracks (.ZIP)** generated on-device via JSZip, or fetch the unedited original audio on-demand.
+- **Light-First Studio Aesthetic + Dark Mode**:
+  - Clean pastel light theme by default (`#f8f7fc` backdrop with subtle dot-grid, ambient orbs, acoustic SVG waves, and grain texture) with an instant Light/Dark header toggle.
+- **Portable Windows App (`PureStem.exe`) & Installable PWA**:
+  - Standalone Windows 10/11 (64-bit) portable bundle with embedded app icon (`PureStem.ico`), embedded Python 3.11, PyTorch, Demucs, pre-cached HTDemucs weights, FFmpeg, Deno, and `yt-dlp`.
+  - macOS, Linux, iOS, and Android users can install PureStem directly as a cross-platform PWA from their browser.
 
 ---
 
@@ -64,13 +51,12 @@
 | Layer | Technologies |
 |---|---|
 | **Frontend Framework** | Angular 22 (Standalone components, Zoneless signals, TypeScript strict mode) |
-| **Hosting (Frontend)** | Vercel Global Edge Network ([vercel.json](vercel.json)) |
-| **Styling** | Tailwind CSS v4, custom dark luxury aesthetic |
-| **Audio Processing** | Web Audio API, Web Workers, HTML5 Audio |
-| **PWA & Offline** | Angular Service Worker (`@angular/pwa`), IndexedDB, Web App Manifest |
-| **Packaging** | JSZip for client-side archive creation |
-| **Backend AI Engine** | Python 3.11+, FastAPI, Uvicorn, PyTorch, Meta Demucs 4.1.0 (HTDemucs), FFmpeg, yt-dlp |
-| **Hosting (Backend)** | Render Cloud Docker Web Service ([Dockerfile](Dockerfile)) |
+| **Frontend Hosting** | Vercel Global Edge Network ([vercel.json](vercel.json)) |
+| **Styling** | Tailwind CSS v4 (Light-first glassmorphic UI with Dark mode support) |
+| **Audio & Storage** | Web Audio API, Web Workers, HTML5 Audio, OPFS / IndexedDB, JSZip |
+| **PWA & Offline** | Angular Service Worker (`@angular/pwa`), Web App Manifest ([manifest.webmanifest](public/manifest.webmanifest)) |
+| **Backend AI Engine** | Python 3.11+, FastAPI, Uvicorn, PyTorch, Meta Demucs (HTDemucs), FFmpeg, yt-dlp, Deno |
+| **Cloud Backend Hosting** | Hugging Face Spaces (`hf_space/`) & Docker ([Dockerfile](Dockerfile)) |
 
 ---
 
@@ -78,163 +64,148 @@
 
 ### Prerequisites
 
-- **Node.js**: v18+ (tested on v24.20.0)
-- **npm**: v9+ (tested on v11.19.0)
-- **Python**: v3.10+ (tested on Python 3.11.9)
-- **FFmpeg**: Installed and available in your system `PATH` (optional for browser DSP mode, required for Demucs backend).
+- **Node.js**: v18+ (tested on v24+)
+- **npm**: v9+
+- **Python**: v3.10+ (tested on Python 3.11)
+- **FFmpeg**: Installed and available in system `PATH` (required for Demucs backend MP3/audio extraction)
 
----
+### Quick Start (Single Command)
 
-### Quick Start (Recommended — Single Command)
-
-Start both the AI Backend (`http://127.0.0.1:8000`) and Angular Frontend (`http://127.0.0.1:4200`) together with one command:
+Start both the AI Backend (`http://127.0.0.1:8000`) and Angular Frontend (`http://127.0.0.1:4200`) together:
 
 ```bash
 # Option A: npm script
 npm run dev
 
-# Option B: Python launcher directly (supports --reload, --no-open, --check)
+# Option B: Python launcher (--reload, --no-open, --check)
 python scripts/start_local.py
 
-# Option C: Windows double-click or PowerShell
+# Option C: Windows double-click / PowerShell
 .\start-local.ps1
 # or double-click start-local.bat
 ```
 
-### Shareable 1-Click Portable Windows App (`PureStem.exe` + `.zip`)
+### Build the Portable Windows Desktop App (`PureStem.exe` + `.zip`)
 
-To package the entire frontend, AI backend, embedded Python, PyTorch/HTDemucs model weights, FFmpeg, and Deno into a single shareable `.zip` that anyone can run on Windows with 1 click (no Python/Node/FFmpeg install required):
+Package the compiled Angular desktop UI, backend, embedded Python, PyTorch + HTDemucs model weights, FFmpeg, Deno, and native icon-embedded `PureStem.exe`:
 
 ```bash
+# Full clean build from scratch
 npm run package:desktop
-# or: python scripts/build_desktop_bundle.py
+
+# Fast rebuild (reuses existing embedded Python, FFmpeg & model cache)
+npm run package:desktop:fast
 ```
 
-This creates `dist/PureStem-Portable-win64.zip`. The recipient simply extracts it and double-clicks `PureStem.exe` (uses their own home IP, and optionally reads their `www.youtube.com_cookies.txt` or `cookies_browser.txt` placed in the same folder).
+Outputs `dist/PureStem-Portable/PureStem.exe` and `dist/PureStem-Portable-win64.zip`. Double-click `Create Desktop Shortcut.bat` inside the extracted folder to pin PureStem to your Windows Desktop with its app icon.
 
 ### Manual Setup (Two Terminals)
 
-#### Step 1: Install Dependencies
-
 ```bash
-cd musicremover
+# 1. Install dependencies
 npm install
-```
+pip install -r backend/requirements.txt
 
----
-
-### Step 2: Start the AI Backend (FastAPI + Demucs)
-
-In a terminal window:
-
-```bash
-# Start FastAPI backend locally on port 8000
+# 2. Terminal 1 — Backend API
 python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+
+# 3. Terminal 2 — Angular UI
+npm start
 ```
 
-Verify backend health at: [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health)
+Open **[http://127.0.0.1:4200](http://127.0.0.1:4200)** in your browser.
 
 ---
 
-### Step 3: Start the Angular Frontend
+## 🔐 Secrets & Environment Variables Guide
 
-In a second terminal window:
+> [!CAUTION]
+> **Never commit personal cookies, proxies, `.env` files, or API tokens to Git** (especially before making a repository public). `.gitignore` excludes `*cookies.txt`, `*.cookie`, `.env`, `.env.*`, `/dist`, `/build_cache`, and `__pycache__/`.
 
-```bash
-npm start
-# or: npx ng serve --host 127.0.0.1 --port 4200
-```
+### Optional Backend Environment Variables (Cloud / HF Spaces / Render)
 
-Open your browser and navigate to: **[http://127.0.0.1:4200](http://127.0.0.1:4200)**
+Configure these ONLY in your hosting provider's **Secrets / Environment Variables** dashboard (or HF Spaces Settings → **Variables and secrets**):
+
+| Variable | Visibility | Purpose |
+|---|---|---|
+| `HF_TOKEN` | Secret | Higher Hugging Face Hub download rate limits for HTDemucs model weights. |
+| `YOUTUBE_PROXY` | Secret | Residential/ISP proxy URL (`http://user:pass@host:port`) if cloud datacenter IPs trigger YouTube bot checks. |
+| `YOUTUBE_COOKIES` | Secret | Fresh Netscape `cookies.txt` text (raw or base64-encoded) from an incognito/dedicated browser session. |
+| `POT_PROVIDER_URL` | Variable | External `bgutil` PO-Token HTTP server URL (defaults to bundled `script-deno` mode). |
+| `PURESTEM_STATIC_DIR` | Variable | Override path for compiled frontend UI in standalone desktop mode. |
+| `PURESTEM_TEMP_DIR` | Variable | Override scratch directory for transient separation jobs. |
+
+### Local Desktop YouTube Cookies
+
+When running locally via `start-local` or `PureStem.exe`, your home ISP IP usually works without cookies. If needed, either:
+- Place `www.youtube.com_cookies.txt` in the project root (or next to `PureStem.exe`), **OR**
+- Create `cookies_browser.txt` containing a single browser name (`edge`, `chrome`, `firefox`, or `brave`).
 
 ---
 
 ## ☁️ Deployment Guide
 
-### Frontend Deployment (Vercel)
+### Frontend (Vercel)
 
-The repository includes a ready-to-use [`vercel.json`](vercel.json):
+Configured via [`vercel.json`](vercel.json):
+- **Build Command**: `npm run build`
+- **Output Directory**: `dist/purestem/browser`
+- **Backend Target**: Configured in [`src/environments/environment.prod.ts`](src/environments/environment.prod.ts) (`apiUrl`) and overrideable at runtime via **Server URL** in the UI.
 
-1. Import your GitHub repository into [Vercel](https://vercel.com).
-2. Set Build Settings:
-   - **Framework Preset**: `Other` (or Angular)
-   - **Build Command**: `npm run build`
-   - **Output Directory**: `dist/purestem/browser`
-3. Click **Deploy**.
+### Backend (Hugging Face Spaces — Recommended)
 
-### Backend Deployment (Render Free Cloud Docker)
+Deploy the files inside [`hf_space/`](hf_space/) (`app.py`, `audio_utils.py`, `youtube_extractor.py`, `requirements.txt`, `packages.txt`, `README.md`) to a Gradio/FastAPI Space (16 GB RAM Free tier / ZeroGPU), and set any optional secrets (`YOUTUBE_COOKIES`, `YOUTUBE_PROXY`, `HF_TOKEN`) in Space Settings.
 
-The repository includes a production-ready [`Dockerfile`](Dockerfile) with `ffmpeg` and memory-optimized Demucs segment chunking:
+### Backend (Docker / Render)
 
-1. Create a free account on [Render](https://render.com).
-2. Click **New +** → **Web Service** → Connect your GitHub repository.
-3. Select **Docker** environment and **Free** instance type.
-4. Click **Deploy Web Service**.
-5. Copy your Render URL and connect it in the frontend via **Server URL** or in [`src/environments/environment.prod.ts`](src/environments/environment.prod.ts).
-
-#### Cloud YouTube Extraction Notes (Render / HF Spaces)
-
-YouTube actively blocks shared datacenter IPs from anonymous extraction (`Failed to extract any player response` / bot verification). The Docker image includes **Deno**, **`yt-dlp[default,curl-cffi]`** (with `yt-dlp-ejs`), and **`bgutil-ytdlp-pot-provider`** (PO Token generator in Deno script mode) out of the box. If your cloud IP range is still restricted by YouTube, configure one of these optional environment variables on Render:
-
-- `YOUTUBE_PROXY`: Residential/ISP proxy URL (most reliable on datacenter hosts)
-- `YOUTUBE_COOKIES`: Fresh Netscape `cookies.txt` content (or base64-encoded), or upload `/etc/secrets/www.youtube.com_cookies.txt` as a Render Secret File
-- `POT_PROVIDER_URL`: External `bgutil` PO-token server URL if you prefer an external HTTP provider
+Use [`Dockerfile`](Dockerfile) for containerized Docker deployments with FFmpeg, Deno, and chunked low-memory Demucs inference (`MAX_RAM_MB` / sequential chunking).
 
 ---
 
-## 🧪 Running Automated Tests
-
-### Frontend Unit & Integration Tests (Angular + Vitest)
-
-Runs 19 comprehensive unit tests covering session management, audio format validation, YouTube URL parsing, byte/time formatting, and root component rendering:
+## 🧪 Automated Tests & Production Build
 
 ```bash
-npx ng test purestem
-```
-
-### Backend Integration Tests (Python unittest)
-
-Tests the FastAPI endpoints, file size & format validation, real Demucs stem synthesis, and verified disk purge:
-
-```bash
+# Backend integration tests (FastAPI + Demucs + YouTube extractor helpers)
 python -m unittest backend/test_backend.py -v
-```
 
-### Production Build
+# Frontend unit & integration tests (Vitest + Angular)
+npx ng test --watch=false
 
-```bash
+# Verify HF Space entrypoint syntax
+python -m py_compile hf_space/app.py
+
+# Production web build
 npm run build
 ```
 
-Production static assets are emitted to `dist/purestem/browser/`.
-
 ---
 
-## 📡 API Reference (Backend Processing Service)
+## 📡 API Reference
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/health` | Returns engine status, device (CPU/CUDA), and privacy confirmation. |
-| `POST` | `/api/jobs` | Accepts `multipart/form-data` audio file, initializes async Demucs separation job. |
-| `POST` | `/api/jobs/youtube` | Accepts `{ "url": "https://..." }` for YouTube stream extraction and separation. |
-| `GET` | `/api/jobs/{id}` | Retrieves transient job progress (`0% - 100%`), current stage, and track readiness. |
-| `GET` | `/api/jobs/{id}/stream/{track}?format=wav` | Streams isolated stem (`vocals`, `vocals_trimmed`, `instrumental`, `original`, or `zip`). |
-| `POST` | `/api/jobs/{id}/cleanup` | Immediately purges server files after successful download. |
-| `DELETE` | `/api/jobs/{id}` | Aborts ongoing processing and immediately removes all transient files on disk. |
+| `GET` | `/api/health` | Engine status, compute device (`cpu`/`cuda`), `yt-dlp`/Deno status, privacy notice. |
+| `POST` | `/api/jobs` | Upload an audio file (`multipart/form-data`) for HTDemucs vocal isolation. |
+| `POST` | `/api/jobs/youtube` | Submit `{ "url": "https://...", "title"?: "..." }` for YouTube extraction & isolation. |
+| `GET` | `/api/jobs/{id}` | Poll job progress (`0% - 100%`), stage, durations, and available tracks. |
+| `GET` | `/api/jobs/{id}/stream/{track}?format=wav` | Stream `vocals`, `vocals_trimmed`, `original`, or `zip` (`mp3` or `wav`). |
+| `POST` | `/api/jobs/{id}/cleanup` | Immediately purge temporary job files after download. |
+| `DELETE` | `/api/jobs/{id}` | Cancel an active job and delete all transient scratch files. |
+| `GET` | `/api/desktop/info` | Check if a local `PureStem-Portable-win64.zip` build is available to serve. |
+| `GET` | `/api/desktop/download` | Download the local Windows portable archive when hosted on the backend. |
 
 ---
 
-## 🔒 Privacy & Data Retention Policy
+## 🔒 Privacy & Data Retention
 
-1. **Zero Retention**: User audio is processed purely in transient memory or private per-job scratchpad directories (`tempfile.gettempdir() / purestem_jobs / {job_id}`).
-2. **Immediate Purge**: Triggering **Clear Session** or cancelling a task sends an immediate `DELETE` request, erasing all stems and input files from disk.
-3. **Automated Sweep**: Any abandoned job older than 10 minutes is automatically deleted by a background daemon.
-4. **No Service Worker Caching**: Audio files, stream endpoints, and API responses are explicitly excluded from PWA Service Worker caches.
-5. **Direct Device Export**: Audio is downloaded straight to your local device file system using native browser APIs.
+1. **Zero Cloud Retention**: Audio lives strictly in transient per-job scratch directories (`tempfile.gettempdir() / purestem_jobs / {job_id}`).
+2. **Immediate Purge**: Successful downloads, **Clear Session**, and task cancellations erase server-side job files immediately.
+3. **10-Minute Auto-Sweep**: Background cleanup thread removes any abandoned temporary directories older than 10 minutes.
+4. **No Analytics or Tracking**: Zero cookies, zero user accounts, and no service-worker caching of user audio streams.
 
 ---
 
 ## 📄 License
 
 - PureStem Application: [MIT License](LICENSE)
-- Meta Demucs: Creative Commons Attribution-NonCommercial 4.0 International / MIT (see [Facebook Research Demucs](https://github.com/facebookresearch/demucs))
+- Meta Demucs: See [Facebook Research Demucs](https://github.com/facebookresearch/demucs)

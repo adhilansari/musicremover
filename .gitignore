@@ -40,6 +40,12 @@ testem.log
 /typings
 __screenshots__/
 
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+tmp_jobs/
+
 # System files
 .DS_Store
 Thumbs.db
