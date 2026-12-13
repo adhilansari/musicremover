@@ -49,11 +49,10 @@ export class DownloadService {
   }
 
   /**
-   * Bundles vocals and instrumental tracks into a ZIP archive and triggers download.
+   * Bundles vocal tracks into a ZIP archive and triggers download.
    */
   async downloadZip(
     vocals: AudioTrackResult,
-    instrumental: AudioTrackResult,
     baseName: string,
     existingZipBlob?: Blob,
     vocalsTrimmed?: AudioTrackResult
@@ -61,7 +60,7 @@ export class DownloadService {
     const cleanBase = baseName.replace(/[\\/*?:"<>|]/g, '_').trim();
 
     if (existingZipBlob) {
-      return this.downloadBlob(existingZipBlob, `${cleanBase} — Separated Stems.zip`);
+      return this.downloadBlob(existingZipBlob, `${cleanBase} — Vocal Stems.zip`);
     }
 
     // Create client-side zip with JSZip
@@ -70,20 +69,18 @@ export class DownloadService {
     if (vocalsTrimmed) {
       zip.file(`${cleanBase} — Vocals (Continuous).${vocalsTrimmed.format}`, vocalsTrimmed.blob);
     }
-    zip.file(`${cleanBase} — Instrumental.${instrumental.format}`, instrumental.blob);
     zip.file(
       `README_${cleanBase}.txt`,
-      `PureStem Audio Separation & Smart Gap Trimming\n` +
+      `PureStem Vocal Isolation & Smart Gap Trimming\n` +
       `Source: ${cleanBase}\n` +
       `----------------------------------------------\n` +
-      `Separated into pristine Vocals and Instrumental stems.\n\n` +
+      `Separated into pristine isolated Vocals.\n\n` +
       `- Vocals (Original): Original timing preserved.\n` +
-      `- Vocals (Continuous): Long non-vocal pauses (>2s) trimmed to 0.8s breath pauses for seamless vocal listening.\n` +
-      `- Instrumental: Accompaniment with vocals removed.\n\n` +
+      `- Vocals (Continuous): Long non-vocal pauses (>2s) trimmed to 0.8s breath pauses for seamless vocal listening.\n\n` +
       `Privacy Assurance: Audio processed temporarily. Never stored on server or cloud.\n`
     );
 
     const zipBlob = await zip.generateAsync({ type: 'blob' });
-    return this.downloadBlob(zipBlob, `${cleanBase} — Separated Stems.zip`);
+    return this.downloadBlob(zipBlob, `${cleanBase} — Vocal Stems.zip`);
   }
 }

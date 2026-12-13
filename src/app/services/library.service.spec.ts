@@ -79,14 +79,6 @@ describe('LibraryService', () => {
         blob: fakeVocalBlob,
         format: 'wav',
         duration: 90
-      },
-      instrumental: {
-        trackType: 'instrumental',
-        title: 'Music',
-        blobUrl: 'blob:music',
-        blob: fakeMusicBlob,
-        format: 'wav',
-        duration: 120
       }
     };
 
@@ -117,8 +109,7 @@ describe('LibraryService', () => {
       format: 'wav',
       createdAt: 1000,
       sizeBytes: 1000,
-      vocalsFilename: 'v.wav',
-      instrumentalFilename: 'i.wav'
+      vocalsFilename: 'v.wav'
     }]);
 
     const fakeResult: SeparationResult = {
@@ -132,14 +123,6 @@ describe('LibraryService', () => {
         title: 'Vocals',
         blobUrl: 'blob:v',
         blob: new Blob(['v']),
-        format: 'wav',
-        duration: 150
-      },
-      instrumental: {
-        trackType: 'instrumental',
-        title: 'Music',
-        blobUrl: 'blob:i',
-        blob: new Blob(['i']),
         format: 'wav',
         duration: 150
       }
@@ -166,8 +149,7 @@ describe('LibraryService', () => {
       format: 'mp3',
       createdAt: 2000,
       sizeBytes: 500,
-      vocalsFilename: 'v.mp3',
-      instrumentalFilename: 'i.mp3'
+      vocalsFilename: 'v.mp3'
     }]);
 
     expect(service.findSavedSong('job-abc')).toBeDefined();

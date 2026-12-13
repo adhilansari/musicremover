@@ -285,8 +285,6 @@ addEventListener('message', async (event: MessageEvent) => {
 
       const vocalsLeft = new Float32Array(length);
       const vocalsRight = new Float32Array(length);
-      const instLeft = new Float32Array(length);
-      const instRight = new Float32Array(length);
 
       const hasRight = rightChannel && rightChannel.length === length;
       const right = hasRight ? rightChannel : leftChannel;
@@ -334,11 +332,6 @@ addEventListener('message', async (event: MessageEvent) => {
           // Set isolated vocals
           vocalsLeft[i] = filteredVocalL * 1.15;
           vocalsRight[i] = filteredVocalR * 1.15;
-
-          // Remove vocals to create pristine Instrumental accompaniment:
-          // Subtract the filtered center vocal component from the original stereo signal
-          instLeft[i] = l - filteredVocalL * 0.98;
-          instRight[i] = r - filteredVocalR * 0.98;
         }
 
         if (b % 30 === 0 || b === totalBlocks - 1) {
@@ -346,7 +339,7 @@ addEventListener('message', async (event: MessageEvent) => {
           postMessage({
             type: 'progress',
             progress: pct,
-            stage: `Filtering Stems (${Math.round((b / totalBlocks) * 100)}%)`
+            stage: `Filtering Vocals (${Math.round((b / totalBlocks) * 100)}%)`
           });
         }
       }
@@ -365,17 +358,15 @@ addEventListener('message', async (event: MessageEvent) => {
 
       const vocalsWavBuffer = encodeWAV(vocalsLeft, vocalsRight, sampleRate);
       const vocalsTrimmedWavBuffer = encodeWAV(trimmedResult.left, trimmedResult.right, sampleRate);
-      const instWavBuffer = encodeWAV(instLeft, instRight, sampleRate);
 
       postMessage({
         type: 'completed',
         vocalsWav: vocalsWavBuffer,
         vocalsTrimmedWav: vocalsTrimmedWavBuffer,
-        instrumentalWav: instWavBuffer,
         duration: length / sampleRate,
         trimmedDuration: trimmedResult.duration,
         hasTrimmedGaps: trimmedResult.hasTrimmed
-      }, [vocalsWavBuffer, vocalsTrimmedWavBuffer, instWavBuffer]);
+      }, [vocalsWavBuffer, vocalsTrimmedWavBuffer]);
 
     } catch (err) {
       postMessage({ type: 'error', error: err instanceof Error ? err.message : String(err) });

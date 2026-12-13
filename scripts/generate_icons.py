@@ -114,12 +114,14 @@ def main():
     maskable_512.save(os.path.join(icons_dir, "icon-maskable-512x512.png"), "PNG", optimize=True)
     print("Generated public/icons/icon-maskable-512x512.png")
     
-    # Favicon.ico with multi-resolution (16, 32, 48)
-    ico_16 = create_purestem_icon(16)
-    ico_32 = create_purestem_icon(32)
-    ico_48 = create_purestem_icon(48)
-    ico_32.save("public/favicon.ico", format="ICO", sizes=[(16, 16), (32, 32), (48, 48)])
-    print("Generated public/favicon.ico")
+    # Favicon / Windows desktop app icon with multi-resolution layers up to 256x256
+    ico_256 = create_purestem_icon(256)
+    ico_256.save(
+        "public/favicon.ico",
+        format="ICO",
+        sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
+    )
+    print("Generated multi-res public/favicon.ico (16..256px)")
 
 if __name__ == "__main__":
     main()

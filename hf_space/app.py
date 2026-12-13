@@ -234,9 +234,7 @@ class JobStatusResponse(BaseModel):
     has_trimmed_gaps: bool = False
     error: Optional[str] = None
     vocals_wav_available: bool = False
-    instrumental_wav_available: bool = False
     vocals_mp3_available: bool = False
-    instrumental_mp3_available: bool = False
     vocals_trimmed_wav_available: bool = False
     vocals_trimmed_mp3_available: bool = False
     zip_available: bool = False
@@ -259,9 +257,7 @@ async def get_job_status(job_id: str):
         has_trimmed_gaps=job.get("has_trimmed_gaps", False),
         error=job.get("error"),
         vocals_wav_available=(job_dir / "vocals.wav").exists(),
-        instrumental_wav_available=(job_dir / "instrumental.wav").exists(),
         vocals_mp3_available=(job_dir / "vocals.mp3").exists(),
-        instrumental_mp3_available=(job_dir / "instrumental.mp3").exists(),
         vocals_trimmed_wav_available=(job_dir / "vocals_trimmed.wav").exists(),
         vocals_trimmed_mp3_available=(job_dir / "vocals_trimmed.mp3").exists(),
         zip_available=(job_dir / "tracks.zip").exists()
@@ -345,20 +341,11 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
         # Sources names: ['drums', 'bass', 'other', 'vocals']
         vocals_idx = model.sources.index("vocals")
         vocals_tensor = sources[vocals_idx].clone()
-
-        # Instrumental is the sum of all non-vocal stems
-        instrumental_indices = [i for i, name in enumerate(model.sources) if name != "vocals"]
-        instrumental_tensor = sources[instrumental_indices].sum(dim=0)
         del sources
         gc.collect()
 
         vocals_wav_path = job_dir / "vocals.wav"
         vocals_trimmed_wav_path = job_dir / "vocals_trimmed.wav"
-        instrumental_wav_path = job_dir / "instrumental.wav"
-
-        demucs.audio.save_audio(instrumental_tensor, instrumental_wav_path, samplerate=model.samplerate, clip='rescale', as_float=False)
-        del instrumental_tensor
-        gc.collect()
 
         # 1. Clean vocal stem with subtle noise gate to silence faint bleed during pauses
         vocals_clean_tensor = apply_gentle_vocal_gate(vocals_tensor, sample_rate=model.samplerate)
@@ -401,13 +388,11 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
         # Encode MP3 versions concurrently using ffmpeg
         vocals_mp3_path = job_dir / "vocals.mp3"
         vocals_trimmed_mp3_path = job_dir / "vocals_trimmed.mp3"
-        instrumental_mp3_path = job_dir / "instrumental.mp3"
 
         import subprocess
         ffmpeg_procs = [
             subprocess.Popen(["ffmpeg", "-y", "-i", str(vocals_wav_path), "-b:a", "320k", str(vocals_mp3_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
             subprocess.Popen(["ffmpeg", "-y", "-i", str(vocals_trimmed_wav_path), "-b:a", "320k", str(vocals_trimmed_mp3_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
-            subprocess.Popen(["ffmpeg", "-y", "-i", str(instrumental_wav_path), "-b:a", "320k", str(instrumental_mp3_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
         ]
         for proc in ffmpeg_procs:
             proc.wait()
@@ -612,9 +597,6 @@ def stream_track(
             file_path = job_dir / f"vocals.{ext}"
         vocal_label = "Vocals (Continuous)" if use_trimmed else "Vocals (Original)"
         filename = f"{base_clean} — {vocal_label}.{ext}"
-    elif track_type == "instrumental":
-        file_path = job_dir / f"instrumental.{ext}"
-        filename = f"{base_clean} — Instrumental.{ext}"
     elif track_type == "original":
         candidates = list(job_dir.glob("input.*"))
         if candidates:
@@ -632,29 +614,26 @@ def stream_track(
                 for src_name, arc_suffix in [
                     ("vocals.wav", "Vocals (Original).wav"),
                     ("vocals_trimmed.wav", "Vocals (Continuous).wav"),
-                    ("instrumental.wav", "Instrumental.wav"),
                     ("vocals.mp3", "Vocals (Original).mp3"),
                     ("vocals_trimmed.mp3", "Vocals (Continuous).mp3"),
-                    ("instrumental.mp3", "Instrumental.mp3"),
                 ]:
                     src_p = job_dir / src_name
                     if src_p.exists():
                         zf.write(src_p, arcname=f"{base_clean} — {arc_suffix}")
                 manifest_info = (
-                    f"PureStem Audio Separation & Smart Gap Trimming\n"
+                    f"PureStem Vocal Isolation & Smart Gap Trimming\n"
                     f"Title: {base_clean}\n"
                     f"----------------------------------------------\n"
                     f"Generated with HTDemucs AI Music Remover.\n\n"
                     f"- Vocals (Original): Isolated vocal stem retaining original song synchronization.\n"
-                    f"- Vocals (Continuous): Long non-vocal pauses (>2s) trimmed to 0.8s breath pauses for seamless vocal listening.\n"
-                    f"- Instrumental: Full accompaniment with vocals completely removed.\n\n"
+                    f"- Vocals (Continuous): Long non-vocal pauses (>2s) trimmed to 0.8s breath pauses for seamless vocal listening.\n\n"
                     f"Privacy Notice: Source audio was processed temporarily and immediately purged.\n"
                 )
                 zf.writestr(f"README_{base_clean}.txt", manifest_info)
-        filename = f"{base_clean} — Separated Stems.zip"
+        filename = f"{base_clean} — Vocal Stems.zip"
         media_type = "application/zip"
     else:
-        raise HTTPException(status_code=400, detail="Invalid track type. Choose 'vocals', 'vocals_trimmed', 'instrumental', 'original', or 'zip'.")
+        raise HTTPException(status_code=400, detail="Invalid track type. Choose 'vocals', 'vocals_trimmed', 'original', or 'zip'.")
 
     if not file_path.exists():
         raise HTTPException(status_code=404, detail=f"File for {track_type} ({ext}) not found")

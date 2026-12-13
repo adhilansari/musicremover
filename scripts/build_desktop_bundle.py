@@ -185,14 +185,22 @@ namespace PureStemLauncher
 }
 """
 
-PORTABLE_README = """PureStem Desktop (Portable)
-===========================
+PORTABLE_README = """PureStem Desktop (Portable — Windows x64)
+=========================================
+
+Listen to any song or YouTube track with ZERO background instruments — 100% locally.
 
 How to Run (1-Click):
 1. Extract this entire ZIP folder anywhere (for example Desktop or Documents).
 2. Double-click PureStem.exe (or PureStem.bat).
 3. A PureStem window opens automatically using your local CPU/GPU and internet connection.
    Keep the small black PureStem console window open while using the app; close it when done.
+4. Optional: Double-click "Create Desktop Shortcut.bat" to add PureStem with its app icon
+   directly onto your Windows Desktop.
+
+System Support:
+- Built for Windows 10 / Windows 11 (64-bit).
+- macOS / Linux / Mobile users can use the PureStem Web App / PWA in any modern browser.
 
 YouTube Link Support (Your Own Cookies):
 - In most cases on your home internet, YouTube links work automatically without setup.
@@ -326,20 +334,45 @@ def precache_demucs_model(bundle_dir: Path) -> None:
 
 
 def compile_launchers(bundle_dir: Path) -> None:
-    print("[6/6] Compiling PureStem.exe launcher and fallback scripts...")
+    print("[6/6] Compiling PureStem.exe launcher (with app icon) and shortcut scripts...")
     cs_path = BUILD_CACHE / "PureStemLauncher.cs"
     cs_path.parent.mkdir(parents=True, exist_ok=True)
     cs_path.write_text(LAUNCHER_CS.strip() + "\n", encoding="utf-8")
 
+    # Copy PureStem app icon into bundle root for shortcuts & EXE embedding
+    src_ico = ROOT_DIR / "public" / "favicon.ico"
+    bundle_ico = bundle_dir / "PureStem.ico"
+    if src_ico.exists():
+        shutil.copy2(src_ico, bundle_ico)
+
     csc = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
     exe_out = bundle_dir / "PureStem.exe"
     if csc.exists():
-        subprocess.run(
-            [str(csc), "/nologo", "/optimize+", f"/out:{exe_out}", str(cs_path)],
-            check=True,
-        )
+        csc_cmd = [str(csc), "/nologo", "/optimize+"]
+        if bundle_ico.exists():
+            csc_cmd.append(f"/win32icon:{bundle_ico}")
+        csc_cmd.extend([f"/out:{exe_out}", str(cs_path)])
+        subprocess.run(csc_cmd, check=True)
     else:
         print("[WARN] csc.exe not found; skipping PureStem.exe compilation (PureStem.bat still included).")
+
+    shortcut_bat = (
+        "@echo off\n"
+        "setlocal\n"
+        "set \"APP_DIR=%~dp0\"\n"
+        "if \"%APP_DIR:~-1%\"==\"\\\" set \"APP_DIR=%APP_DIR:~0,-1%\"\n"
+        "powershell -NoProfile -ExecutionPolicy Bypass -Command "
+        "\"$ws = New-Object -ComObject WScript.Shell; "
+        "$lnk = $ws.CreateShortcut([Environment]::GetFolderPath('Desktop') + '\\PureStem.lnk'); "
+        "$lnk.TargetPath = '%APP_DIR%\\PureStem.exe'; "
+        "$lnk.WorkingDirectory = '%APP_DIR%'; "
+        "$lnk.IconLocation = '%APP_DIR%\\PureStem.ico'; "
+        "$lnk.Description = 'PureStem — Instrument-Free Vocal Player & Remover'; "
+        "$lnk.Save()\"\n"
+        "echo Desktop shortcut created with the PureStem icon!\n"
+        "pause\n"
+    )
+    (bundle_dir / "Create Desktop Shortcut.bat").write_text(shortcut_bat, encoding="utf-8")
 
     bat_content = (
         "@echo off\n"
@@ -368,6 +401,11 @@ def main() -> int:
     parser.add_argument("--cuda", action="store_true", help="Bundle CUDA PyTorch instead of CPU PyTorch")
     parser.add_argument("--skip-zip", action="store_true", help="Skip creating the final .zip archive")
     parser.add_argument("--no-model-cache", action="store_true", help="Skip pre-downloading HTDemucs weights")
+    parser.add_argument(
+        "--reuse-runtime",
+        action="store_true",
+        help="Reuse existing python/bin/cache inside dist/PureStem-Portable and only refresh UI, backend, and EXE launcher",
+    )
     args = parser.parse_args()
 
     if os.name != "nt":
@@ -375,17 +413,27 @@ def main() -> int:
         return 1
 
     bundle_dir = ROOT_DIR / "dist" / "PureStem-Portable"
-    if bundle_dir.exists():
-        shutil.rmtree(bundle_dir)
-    bundle_dir.mkdir(parents=True, exist_ok=True)
+    has_existing_runtime = (bundle_dir / "python" / "python.exe").exists() and (bundle_dir / "bin" / "ffmpeg.exe").exists()
 
-    build_desktop_frontend(bundle_dir / "web")
-    copy_backend_clean(bundle_dir / "backend")
-    setup_embedded_python(bundle_dir / "python", bundle_dir / "backend" / "requirements.txt", use_cuda=args.cuda)
-    copy_ffmpeg_binaries(bundle_dir / "bin")
-    if not args.no_model_cache:
-        precache_demucs_model(bundle_dir)
-    compile_launchers(bundle_dir)
+    if args.reuse_runtime and has_existing_runtime:
+        print("[FAST MODE] Reusing existing embedded Python, FFmpeg, and model cache...")
+        build_desktop_frontend(bundle_dir / "web")
+        copy_backend_clean(bundle_dir / "backend")
+        if not args.no_model_cache and not (bundle_dir / "cache" / "huggingface").exists():
+            precache_demucs_model(bundle_dir)
+        compile_launchers(bundle_dir)
+    else:
+        if bundle_dir.exists():
+            shutil.rmtree(bundle_dir)
+        bundle_dir.mkdir(parents=True, exist_ok=True)
+
+        build_desktop_frontend(bundle_dir / "web")
+        copy_backend_clean(bundle_dir / "backend")
+        setup_embedded_python(bundle_dir / "python", bundle_dir / "backend" / "requirements.txt", use_cuda=args.cuda)
+        copy_ffmpeg_binaries(bundle_dir / "bin")
+        if not args.no_model_cache:
+            precache_demucs_model(bundle_dir)
+        compile_launchers(bundle_dir)
 
     if not args.skip_zip:
         zip_base = ROOT_DIR / "dist" / "PureStem-Portable-win64"

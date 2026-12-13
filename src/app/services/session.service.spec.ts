@@ -68,14 +68,6 @@ describe('SessionService', () => {
         blob: new Blob(['vt']),
         format: 'wav',
         duration: 120
-      },
-      instrumental: {
-        trackType: 'instrumental',
-        title: 'Music',
-        blobUrl: 'blob:i',
-        blob: new Blob(['i']),
-        format: 'wav',
-        duration: 180
       }
     };
 
@@ -88,8 +80,7 @@ describe('SessionService', () => {
       format: 'wav',
       createdAt: Date.now(),
       sizeBytes: 200,
-      vocalsFilename: 'vocals.wav',
-      instrumentalFilename: 'inst.wav'
+      vocalsFilename: 'vocals.wav'
     });
 
     service.setAudioSource({

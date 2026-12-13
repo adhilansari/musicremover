@@ -64,9 +64,9 @@ import { Component, input, output, HostListener } from '@angular/core';
             <div class="flex gap-3">
               <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-100 dark:bg-violet-600/30 text-violet-700 dark:text-violet-300 font-bold text-xs">3</span>
               <div>
-                <h4 class="font-semibold text-slate-900 dark:text-white">Stem Synthesis</h4>
+                <h4 class="font-semibold text-slate-900 dark:text-white">Vocal Isolation & Gap Trimming</h4>
                 <p class="text-slate-600 dark:text-zinc-400 mt-0.5 leading-relaxed">
-                  Vocals are isolated directly. The Instrumental stem is reconstructed by summing all non-vocal layers, ensuring no instrument frequency is artificially attenuated.
+                  Vocals are isolated cleanly while removing background instruments, with optional smart trimming to shorten long silent pauses for continuous listening.
                 </p>
               </div>
             </div>
@@ -74,9 +74,9 @@ import { Component, input, output, HostListener } from '@angular/core';
             <div class="flex gap-3">
               <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-100 dark:bg-violet-600/30 text-violet-700 dark:text-violet-300 font-bold text-xs">4</span>
               <div>
-                <h4 class="font-semibold text-slate-900 dark:text-white">Dual Player & Direct Download</h4>
+                <h4 class="font-semibold text-slate-900 dark:text-white">Instant Player & Direct Download</h4>
                 <p class="text-slate-600 dark:text-zinc-400 mt-0.5 leading-relaxed">
-                  Preview both tracks independently with real-time waveform visualization, and download lossless WAV, 320kbps MP3, or a combined ZIP archive.
+                  Preview Continuous or Original timing vocals right away, save to your offline Device Library, or download lossless WAV, 320kbps MP3, or ZIP.
                 </p>
               </div>
             </div>

@@ -22,7 +22,7 @@ export class LibraryService {
   private prevVolume = 1;
 
   readonly activeSong = signal<SavedSong | null>(null);
-  readonly activeStem = signal<'vocals' | 'instrumental'>('vocals');
+  readonly activeStem = signal<'vocals'>('vocals');
   readonly isPlaying = signal<boolean>(false);
   readonly currentTime = signal<number>(0);
   readonly trackDuration = signal<number>(0);
@@ -335,9 +335,6 @@ export class LibraryService {
         if (song.vocalsTrimmedFilename) {
           try { await dir.removeEntry(song.vocalsTrimmedFilename); } catch {}
         }
-        if (song.instrumentalFilename && song.instrumentalFilename !== song.vocalsFilename) {
-          try { await dir.removeEntry(song.instrumentalFilename); } catch {}
-        }
       }
     } catch (err) {
       console.warn('[PureStem Library] OPFS deletion warning:', err);
@@ -358,7 +355,6 @@ export class LibraryService {
         const blobsStore = tx.objectStore('audio_blobs');
         if (song.vocalsFilename) blobsStore.delete(song.vocalsFilename);
         if (song.vocalsTrimmedFilename) blobsStore.delete(song.vocalsTrimmedFilename);
-        if (song.instrumentalFilename) blobsStore.delete(song.instrumentalFilename);
       }
 
       await new Promise<void>((resolve, reject) => {
@@ -377,10 +373,8 @@ export class LibraryService {
   /**
    * Exports the tight vocal audio track from a saved library song to the user's Downloads.
    */
-  async exportStem(song: SavedSong, stemType: 'vocals' | 'instrumental' = 'vocals'): Promise<void> {
-    const filename = (stemType === 'instrumental' && song.instrumentalFilename)
-      ? song.instrumentalFilename
-      : (song.vocalsTrimmedFilename || song.vocalsFilename);
+  async exportStem(song: SavedSong, _stemType: 'vocals' = 'vocals'): Promise<void> {
+    const filename = song.vocalsTrimmedFilename || song.vocalsFilename;
     const label = song.hasTrimmedGaps ? 'Tight Voice' : 'Voice';
 
     const blob = await this.getAudioBlob(filename);
@@ -426,8 +420,7 @@ export class LibraryService {
       format,
       createdAt: Date.now(),
       sizeBytes: file.size,
-      vocalsFilename: filename,
-      instrumentalFilename: filename
+      vocalsFilename: filename
     };
 
     const db = await this.openDB();
@@ -505,13 +498,13 @@ export class LibraryService {
     return this.audioInstance;
   }
 
-  async playSong(song: SavedSong, stem: 'vocals' | 'instrumental' = 'vocals'): Promise<void> {
+  async playSong(song: SavedSong, stem: 'vocals' = 'vocals'): Promise<void> {
     this.activeSong.set(song);
     this.activeStem.set(stem);
     await this.loadAndPlayCurrentStem();
   }
 
-  async switchActiveStem(stem: 'vocals' | 'instrumental'): Promise<void> {
+  async switchActiveStem(stem: 'vocals'): Promise<void> {
     this.activeStem.set(stem);
     await this.loadAndPlayCurrentStem();
   }
@@ -521,9 +514,7 @@ export class LibraryService {
     if (!song) return;
 
     // Use tight voice (vocals)
-    const filename = (this.activeStem() === 'instrumental' && song.instrumentalFilename)
-      ? song.instrumentalFilename
-      : (song.vocalsTrimmedFilename || song.vocalsFilename);
+    const filename = song.vocalsTrimmedFilename || song.vocalsFilename;
 
     const blob = await this.getAudioBlob(filename);
     if (!blob) {

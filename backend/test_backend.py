@@ -126,7 +126,6 @@ class TestBackend(unittest.TestCase):
             self.assertAlmostEqual(orig_dur, 3.0, delta=0.1)
             self.assertTrue((job_dir / "vocals.wav").exists())
             self.assertTrue((job_dir / "vocals_trimmed.wav").exists())
-            self.assertTrue((job_dir / "instrumental.wav").exists())
             self.assertGreater((job_dir / "vocals.wav").stat().st_size, 10000)
 
     def test_resolve_cookies_browser_from_file(self):
@@ -216,10 +215,6 @@ class TestBackend(unittest.TestCase):
         vocals_trimmed_res = client.get(f"/api/jobs/{job_id}/stream/vocals_trimmed?format=wav")
         self.assertEqual(vocals_trimmed_res.status_code, 200)
         self.assertEqual(vocals_trimmed_res.headers["content-type"], "audio/wav")
-
-        inst_res = client.get(f"/api/jobs/{job_id}/stream/instrumental?format=wav")
-        self.assertEqual(inst_res.status_code, 200)
-        self.assertEqual(inst_res.headers["content-type"], "audio/wav")
 
         orig_res = client.get(f"/api/jobs/{job_id}/stream/original")
         self.assertEqual(orig_res.status_code, 200)

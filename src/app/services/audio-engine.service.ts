@@ -301,7 +301,7 @@ export class AudioEngineService {
           if (job.status === 'completed') {
             this.clearPolling();
             this.progressPercentage.set(94);
-            this.currentStage.set('Downloading Separated Stems (0/3)');
+            this.currentStage.set('Downloading Isolated Vocals (0/2)');
 
             const fetchStemBlob = async (url: string, required: boolean): Promise<Blob | undefined> => {
               const dlController = new AbortController();
@@ -310,7 +310,7 @@ export class AudioEngineService {
                 const res = await fetch(url, { signal: dlController.signal, cache: 'no-store' });
                 if (!res.ok) {
                   if (required) {
-                    throw new Error(`Failed to download stem (HTTP ${res.status}). Click Resume/Retry to recover your completed stems.`);
+                    throw new Error(`Failed to download vocal stem (HTTP ${res.status}). Click Resume/Retry to recover your completed audio.`);
                   }
                   return undefined;
                 }
@@ -327,22 +327,21 @@ export class AudioEngineService {
             const markStemDone = <T>(promise: Promise<T>): Promise<T> =>
               promise.then((val) => {
                 completedDownloads += 1;
-                this.progressPercentage.set(Math.min(99, 94 + completedDownloads * 2));
-                this.currentStage.set(`Downloading Separated Stems (${completedDownloads}/3)`);
+                this.progressPercentage.set(Math.min(99, 94 + completedDownloads * 3));
+                this.currentStage.set(`Downloading Isolated Vocals (${completedDownloads}/2)`);
                 return val;
               });
 
-            // Download only the selected format stems concurrently in parallel.
+            // Download only the requested format vocal stems concurrently in parallel.
             // ZIP bundles are generated instantaneously client-side via JSZip, and Original audio
             // is fetched on-demand only if the user clicks "Download Original (Unedited)".
-            const [vocalsBlob, vocalsTrimmedBlob, instBlob] = await Promise.all([
+            const [vocalsBlob, vocalsTrimmedBlob] = await Promise.all([
               markStemDone(fetchStemBlob(`${this.backendApiUrl}/api/jobs/${job_id}/stream/vocals?format=${format}`, true)),
               markStemDone(fetchStemBlob(`${this.backendApiUrl}/api/jobs/${job_id}/stream/vocals_trimmed?format=${format}`, false)),
-              markStemDone(fetchStemBlob(`${this.backendApiUrl}/api/jobs/${job_id}/stream/instrumental?format=${format}`, true)),
             ]);
 
-            if (!vocalsBlob || !instBlob) {
-              throw new Error('Could not retrieve completed stems from server.');
+            if (!vocalsBlob) {
+              throw new Error('Could not retrieve completed vocal track from server.');
             }
 
             this.progressPercentage.set(100);
@@ -350,7 +349,6 @@ export class AudioEngineService {
 
             const vocalsUrl = URL.createObjectURL(vocalsBlob);
             const vocalsTrimmedUrl = vocalsTrimmedBlob ? URL.createObjectURL(vocalsTrimmedBlob) : undefined;
-            const instUrl = URL.createObjectURL(instBlob);
 
             const durationSec = job.duration || (Date.now() - startTime) / 1000;
             const trimmedDurationSec = job.trimmed_duration || durationSec;
@@ -382,14 +380,6 @@ export class AudioEngineService {
                 format,
                 duration: trimmedDurationSec
               } : undefined,
-              instrumental: {
-                trackType: 'instrumental',
-                title: `${this.stripExtension(displayName)} — Instrumental`,
-                blobUrl: instUrl,
-                blob: instBlob,
-                format,
-                duration: durationSec
-              },
               createdAt: Date.now()
             };
 
@@ -479,11 +469,9 @@ export class AudioEngineService {
           } else if (data.type === 'completed') {
             const vocalsBlob = new Blob([data.vocalsWav], { type: 'audio/wav' });
             const vocalsTrimmedBlob = data.vocalsTrimmedWav ? new Blob([data.vocalsTrimmedWav], { type: 'audio/wav' }) : undefined;
-            const instBlob = new Blob([data.instrumentalWav], { type: 'audio/wav' });
 
             const vocalsUrl = URL.createObjectURL(vocalsBlob);
             const vocalsTrimmedUrl = vocalsTrimmedBlob ? URL.createObjectURL(vocalsTrimmedBlob) : undefined;
-            const instUrl = URL.createObjectURL(instBlob);
 
             const trimmedDur = data.trimmedDuration || duration;
             const hasTrimmed = data.hasTrimmedGaps || (duration - trimmedDur > 1.0);
@@ -513,14 +501,6 @@ export class AudioEngineService {
                 format: 'wav',
                 duration: trimmedDur
               } : undefined,
-              instrumental: {
-                trackType: 'instrumental',
-                title: `${this.stripExtension(file.name)} — Instrumental`,
-                blobUrl: instUrl,
-                blob: instBlob,
-                format: 'wav',
-                duration
-              },
               original: {
                 trackType: 'original',
                 title: `${this.stripExtension(file.name)} — Original Audio`,

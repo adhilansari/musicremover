@@ -19,7 +19,7 @@ import { AudioEngineService } from '../../services/audio-engine.service';
             Separation Complete
           </span>
           <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            Your Stems are Ready
+            Your Isolated Vocals are Ready
           </h2>
           <p class="text-xs sm:text-sm text-slate-600 dark:text-zinc-400">
             Source: <strong class="text-slate-900 dark:text-zinc-200">{{ result.sourceFilename }}</strong> • 
@@ -81,12 +81,11 @@ import { AudioEngineService } from '../../services/audio-engine.service';
           </div>
         }
 
-        <!-- Hidden Native Audio Elements for Web Audio API binding -->
+        <!-- Hidden Native Audio Element for Web Audio API binding -->
         <audio #vocalsAudio [src]="activeVocalsTrack()?.blobUrl || result.vocals.blobUrl" preload="metadata"></audio>
-        <audio #instrumentalAudio [src]="result.instrumental.blobUrl" preload="metadata"></audio>
 
-        <!-- Stems Grid (Side by side on desktop, stacked on mobile) -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Isolated Vocals Card -->
+        <div class="max-w-2xl mx-auto">
           
           <!-- CARD 1: Vocals Stem -->
           <div class="rounded-3xl bg-white/90 dark:bg-zinc-900/80 border border-violet-200/90 dark:border-violet-500/30 p-6 sm:p-7 shadow-xl shadow-violet-950/5 dark:shadow-xl backdrop-blur-xl space-y-5 relative overflow-hidden group">
@@ -291,157 +290,13 @@ import { AudioEngineService } from '../../services/audio-engine.service';
 
           </div>
 
-          <!-- CARD 2: Instrumental Stem -->
-          <div class="rounded-3xl bg-white/90 dark:bg-zinc-900/80 border border-sky-200/90 dark:border-indigo-500/30 p-6 sm:p-7 shadow-xl shadow-sky-950/5 dark:shadow-xl backdrop-blur-xl space-y-6 relative overflow-hidden group">
-            
-            <div class="flex items-start justify-between gap-4">
-              <div class="flex items-center gap-3.5">
-                <div class="h-12 w-12 rounded-2xl bg-sky-50 dark:bg-zinc-900 border border-sky-200 dark:border-indigo-500/40 flex items-center justify-center p-2 shrink-0 shadow-sm dark:shadow-lg dark:shadow-indigo-600/10">
-                  <img src="favicon.svg" alt="PureStem" class="h-full w-full object-contain" />
-                </div>
-                <div>
-                  <div class="flex items-center gap-2">
-                    <h3 class="font-bold text-slate-900 dark:text-white text-base font-display">Instrumental</h3>
-                    <span class="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-indigo-500/20 text-[10px] font-semibold text-sky-700 dark:text-indigo-300 uppercase">
-                      {{ result.instrumental.format }}
-                    </span>
-                  </div>
-                  <p class="text-xs text-slate-500 dark:text-zinc-400">Accompaniment without vocals</p>
-                </div>
-              </div>
-
-              <!-- Mini Status Indicator -->
-              @if (playerService.currentlyPlaying() === 'instrumental') {
-                <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-100 dark:bg-indigo-500/20 text-sky-700 dark:text-indigo-300 text-xs font-medium animate-pulse">
-                  <span class="h-1.5 w-1.5 rounded-full bg-sky-600 dark:bg-indigo-400"></span>
-                  Playing
-                </span>
-              }
-            </div>
-
-            <!-- Interactive Player Controls -->
-            <div class="space-y-3 bg-slate-50/90 dark:bg-zinc-950/60 p-4 rounded-2xl border border-slate-200/90 dark:border-zinc-800/80">
-              
-              <!-- Play / Pause & Time Bar -->
-              <div class="flex items-center gap-3">
-                <button
-                  type="button"
-                  (click)="playerService.togglePlay('instrumental')"
-                  class="h-11 w-11 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center shrink-0 transition-transform active:scale-95 shadow-md shadow-indigo-600/20 cursor-pointer"
-                  [attr.aria-label]="playerService.currentlyPlaying() === 'instrumental' ? 'Pause Instrumental' : 'Play Instrumental'">
-                  @if (playerService.currentlyPlaying() === 'instrumental') {
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                      <rect x="6" y="4" width="4" height="16" rx="1"/>
-                      <rect x="14" y="4" width="4" height="16" rx="1"/>
-                    </svg>
-                  } @else {
-                    <svg class="h-5 w-5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
-                      <polygon points="5 3 19 12 5 21 5 3"/>
-                    </svg>
-                  }
-                </button>
-
-                <!-- Seek Slider with Time Display -->
-                <div class="flex-1 space-y-1">
-                  <input
-                    type="range"
-                    min="0"
-                    [max]="playerService.instrumentalDuration() || result.duration"
-                    [value]="playerService.instrumentalCurrentTime()"
-                    (input)="onSeek('instrumental', $event)"
-                    class="w-full"
-                    aria-label="Instrumental track seek bar" />
-                  
-                  <div class="flex justify-between text-[11px] font-mono text-slate-500 dark:text-zinc-400 px-0.5">
-                    <span>{{ validator.formatDuration(playerService.instrumentalCurrentTime()) }}</span>
-                    <span>{{ validator.formatDuration(playerService.instrumentalDuration() || result.duration) }}</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Native Volume Controls -->
-              <div class="flex items-center gap-2 pt-2 border-t border-slate-200 dark:border-zinc-800/60 text-slate-500 dark:text-zinc-400 text-xs">
-                <!-- Mute toggle -->
-                <button
-                  type="button"
-                  (click)="toggleMute('instrumental')"
-                  class="p-1.5 rounded-lg hover:bg-slate-200/80 dark:hover:bg-zinc-800 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                  [attr.aria-label]="playerService.instrumentalVolume() === 0 ? 'Unmute Instrumental' : 'Mute Instrumental'">
-                  @if (playerService.instrumentalVolume() === 0) {
-                    <svg class="h-4 w-4 text-red-500 dark:text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                      <line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
-                    </svg>
-                  } @else if (playerService.instrumentalVolume() <= 0.45) {
-                    <svg class="h-4 w-4 text-slate-600 dark:text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-                    </svg>
-                  } @else {
-                    <svg class="h-4 w-4 text-indigo-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
-                    </svg>
-                  }
-                </button>
-
-                <!-- Step down -->
-                <button
-                  type="button"
-                  (click)="volumeDown('instrumental')"
-                  class="h-7 w-7 rounded-lg bg-white dark:bg-zinc-800/90 hover:bg-slate-100 dark:hover:bg-zinc-700 border border-slate-200 dark:border-transparent text-slate-700 dark:text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer shadow-xs dark:shadow-none"
-                  title="Volume Down">
-                  -
-                </button>
-
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.05"
-                  [value]="playerService.instrumentalVolume()"
-                  (input)="onVolumeChange('instrumental', $event)"
-                  class="w-20 sm:w-28 cursor-pointer"
-                  aria-label="Instrumental volume" />
-
-                <!-- Step up -->
-                <button
-                  type="button"
-                  (click)="volumeUp('instrumental')"
-                  class="h-7 w-7 rounded-lg bg-white dark:bg-zinc-800/90 hover:bg-slate-100 dark:hover:bg-zinc-700 border border-slate-200 dark:border-transparent text-slate-700 dark:text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer shadow-xs dark:shadow-none"
-                  title="Volume Up">
-                  +
-                </button>
-
-                <span class="text-[11px] font-mono text-slate-600 dark:text-zinc-300 min-w-8">
-                  {{ Math.round(playerService.instrumentalVolume() * 100) }}%
-                </span>
-              </div>
-
-            </div>
-
-            <!-- Single Track Download Button -->
-            <button
-              type="button"
-              (click)="downloadInstrumental()"
-              class="w-full py-3 px-4 rounded-xl bg-slate-900 dark:bg-zinc-800 hover:bg-slate-800 dark:hover:bg-zinc-700 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border border-slate-800 dark:border-zinc-700 hover:border-indigo-500/50 shadow-sm cursor-pointer">
-              <svg class="h-4 w-4 text-sky-400 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              <span>Download Instrumental ({{ result.instrumental.format.toUpperCase() }})</span>
-            </button>
-
-          </div>
-
         </div>
 
         <!-- Master Actions Bar -->
         <div class="rounded-3xl bg-white/85 dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-4 shadow-lg shadow-slate-900/5 dark:shadow-none backdrop-blur-xl">
           
           <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
-            <!-- Download Both as ZIP Button -->
+            <!-- Download Vocal Tracks as ZIP Button -->
             <button
               type="button"
               (click)="downloadBothZip()"
@@ -451,7 +306,7 @@ import { AudioEngineService } from '../../services/audio-engine.service';
                 <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
                 <line x1="12" y1="22.08" x2="12" y2="12"/>
               </svg>
-              <span>Download Both Tracks (.ZIP)</span>
+              <span>Download Vocal Tracks (.ZIP)</span>
             </button>
 
             <!-- Download Original (Unedited) File Button -->
@@ -536,7 +391,6 @@ export class ResultsComponent implements AfterViewInit {
   readonly openLibrary = output<void>();
 
   readonly vocalsAudioRef = viewChild<ElementRef<HTMLAudioElement>>('vocalsAudio');
-  readonly instrumentalAudioRef = viewChild<ElementRef<HTMLAudioElement>>('instrumentalAudio');
 
   readonly Math = Math;
 
@@ -562,13 +416,9 @@ export class ResultsComponent implements AfterViewInit {
 
   ngAfterViewInit(): void {
     const vAudio = this.vocalsAudioRef()?.nativeElement;
-    const iAudio = this.instrumentalAudioRef()?.nativeElement;
 
     if (vAudio) {
       this.playerService.registerPlayer('vocals', vAudio);
-    }
-    if (iAudio) {
-      this.playerService.registerPlayer('instrumental', iAudio);
     }
   }
 
@@ -580,47 +430,36 @@ export class ResultsComponent implements AfterViewInit {
     }
   }
 
-  onSeek(type: 'vocals' | 'instrumental', e: Event): void {
+  onSeek(type: 'vocals', e: Event): void {
     const val = parseFloat((e.target as HTMLInputElement).value);
     this.playerService.seek(type, val);
   }
 
-  onVolumeChange(type: 'vocals' | 'instrumental', e: Event): void {
+  onVolumeChange(type: 'vocals', e: Event): void {
     const val = parseFloat((e.target as HTMLInputElement).value);
     this.playerService.setVolume(type, val);
   }
 
   private prevVocalsVol = 1;
-  private prevInstVol = 1;
 
-  toggleMute(type: 'vocals' | 'instrumental'): void {
-    if (type === 'vocals') {
-      const current = this.playerService.vocalsVolume();
-      if (current === 0) {
-        this.playerService.setVolume('vocals', this.prevVocalsVol || 0.8);
-      } else {
-        this.prevVocalsVol = current;
-        this.playerService.setVolume('vocals', 0);
-      }
+  toggleMute(type: 'vocals'): void {
+    const current = this.playerService.vocalsVolume();
+    if (current === 0) {
+      this.playerService.setVolume(type, this.prevVocalsVol || 0.8);
     } else {
-      const current = this.playerService.instrumentalVolume();
-      if (current === 0) {
-        this.playerService.setVolume('instrumental', this.prevInstVol || 0.8);
-      } else {
-        this.prevInstVol = current;
-        this.playerService.setVolume('instrumental', 0);
-      }
+      this.prevVocalsVol = current;
+      this.playerService.setVolume(type, 0);
     }
   }
 
-  volumeUp(type: 'vocals' | 'instrumental'): void {
-    const cur = type === 'vocals' ? this.playerService.vocalsVolume() : this.playerService.instrumentalVolume();
+  volumeUp(type: 'vocals'): void {
+    const cur = this.playerService.vocalsVolume();
     const next = Math.min(1, Math.round((cur + 0.1) * 100) / 100);
     this.playerService.setVolume(type, next);
   }
 
-  volumeDown(type: 'vocals' | 'instrumental'): void {
-    const cur = type === 'vocals' ? this.playerService.vocalsVolume() : this.playerService.instrumentalVolume();
+  volumeDown(type: 'vocals'): void {
+    const cur = this.playerService.vocalsVolume();
     const next = Math.max(0, Math.round((cur - 0.1) * 100) / 100);
     this.playerService.setVolume(type, next);
   }
@@ -713,23 +552,12 @@ export class ResultsComponent implements AfterViewInit {
     }
   }
 
-  async downloadInstrumental(): Promise<void> {
-    const res = this.sessionService.separationResult();
-    if (!res) return;
-    const filename = `${this.getBaseFilename()} — Instrumental.${res.instrumental.format}`;
-    const success = await this.downloadService.downloadBlob(res.instrumental.blob, filename);
-    if (success) {
-      this.handleSuccessfulDownload(filename);
-    }
-  }
-
   async downloadBothZip(): Promise<void> {
     const res = this.sessionService.separationResult();
     if (!res) return;
-    const zipName = `${this.getBaseFilename()} — Separated Stems.zip`;
+    const zipName = `${this.getBaseFilename()} — Vocal Stems.zip`;
     const success = await this.downloadService.downloadZip(
       res.vocals,
-      res.instrumental,
       this.getBaseFilename(),
       res.zipBlob,
       res.vocalsTrimmed

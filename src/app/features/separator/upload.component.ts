@@ -1,8 +1,10 @@
-import { Component, inject, signal, ElementRef, viewChild } from '@angular/core';
+import { Component, inject, signal, ElementRef, viewChild, OnInit } from '@angular/core';
 import { SessionService } from '../../services/session.service';
 import { SourceValidationService } from '../../services/source-validation.service';
 import { AudioEngineService } from '../../services/audio-engine.service';
+import { PwaService } from '../../services/pwa.service';
 import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.models';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-upload',
@@ -10,21 +12,21 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
     <div class="w-full max-w-2xl mx-auto space-y-8 animate-fade-in">
       
       <!-- Hero Banner -->
-      <div class="text-center space-y-3">
-        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/85 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/20 text-violet-700 dark:text-violet-300 text-xs font-semibold shadow-xs shadow-violet-950/5">
+      <div class="text-center space-y-3.5">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/20 text-violet-700 dark:text-violet-300 text-xs font-semibold shadow-xs shadow-violet-950/5">
           <svg class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
           </svg>
-          No account • No cloud retention • Direct device download
+          100% Instrument-Free • Pure Human Voice • Zero Tracking
         </div>
-        <h1 class="font-display text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
-          Separate Vocals.<br />
+        <h1 class="font-display text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.12]">
+          Love the Song.<br />
           <span class="text-transparent bg-clip-text bg-gradient-to-r from-violet-600 via-indigo-600 to-sky-500 dark:from-violet-400 dark:via-indigo-300 dark:to-purple-400">
-            Keep the Music.
+            Silence Every Instrument.
           </span>
         </h1>
-        <p class="text-sm sm:text-base text-slate-600 dark:text-zinc-400 max-w-lg mx-auto">
-          State-of-the-art AI source separation. Remove vocals, extract instrumental stems, and download directly to your device.
+        <p class="text-sm sm:text-base text-slate-600 dark:text-zinc-400 max-w-xl mx-auto leading-relaxed">
+          Listen to any song or YouTube track with zero background music. AI gently lifts away drums, guitars, and beats—leaving only peaceful, uninterrupted vocals.
         </p>
       </div>
 
@@ -82,10 +84,10 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
               </div>
 
               <h3 class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white group-hover:text-violet-700 dark:group-hover:text-violet-200 transition-colors">
-                Drop your song here or <span class="text-violet-600 dark:text-violet-400 underline underline-offset-4">browse files</span>
+                Drop any song to hear pure vocals, or <span class="text-violet-600 dark:text-violet-400 underline underline-offset-4">browse files</span>
               </h3>
               <p class="text-xs text-slate-500 dark:text-zinc-400 mt-1 max-w-sm">
-                Supports MP3, WAV, FLAC, M4A, AAC, OGG up to 150MB. 100% private.
+                MP3, WAV, FLAC, M4A, AAC, OGG up to 150MB — privately processed with zero music left behind.
               </p>
 
               <div class="mt-4 flex flex-wrap justify-center gap-1.5 text-[10px] text-slate-600 dark:text-zinc-400 font-medium">
@@ -310,12 +312,12 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
               </svg>
             </div>
             <div>
-              <span class="font-semibold text-slate-900 dark:text-white">Smart Vocal Gap Trimming</span>
-              <p class="text-[11px] text-slate-600 dark:text-zinc-400">Trims long instrumental breaks in the vocal stem into smooth 0.8s breath pauses for continuous listening.</p>
+              <span class="font-semibold text-slate-900 dark:text-white">Breath-Flow Vocal Mode</span>
+              <p class="text-[11px] text-slate-600 dark:text-zinc-400">Turns long silent instrument breaks into gentle 0.8s pauses—so voice-only songs flow like live acapella.</p>
             </div>
           </div>
           <span class="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold shrink-0">
-            Auto-Enhanced
+            Voice-First
           </span>
         </div>
 
@@ -391,18 +393,123 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
-          <span>Separate Music</span>
+          <span>Remove Music &amp; Keep Pure Voice</span>
         </button>
 
       </div>
 
+      <!-- Own PureStem Locally (Windows Desktop App Bundle) -->
+      <section aria-label="Own PureStem Locally" class="relative rounded-3xl bg-gradient-to-br from-white/90 via-violet-50/60 to-sky-50/75 dark:from-zinc-900/75 dark:via-violet-950/20 dark:to-zinc-900/75 border border-violet-200/80 dark:border-zinc-800/90 p-5 sm:p-6 shadow-xl shadow-violet-950/5 dark:shadow-black/40 backdrop-blur-xl overflow-hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div class="flex items-start gap-3.5">
+            <div class="h-12 w-12 rounded-2xl bg-white dark:bg-zinc-900 border border-violet-200 dark:border-violet-500/30 flex items-center justify-center p-2 shrink-0 shadow-md shadow-violet-500/15">
+              <img src="icons/icon-192x192.png" alt="PureStem Windows App Icon" class="h-full w-full object-contain rounded-xl" />
+            </div>
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                  Own PureStem on Your PC
+                </h2>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 text-sky-800 dark:text-sky-300 text-[10px] font-semibold">
+                  Windows 10 / 11 (64-bit)
+                </span>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed max-w-xl">
+                Prefer unlimited offline speed on your own laptop? Download the portable Windows app (<code class="text-violet-700 dark:text-violet-300 font-mono">PureStem.exe</code>) with bundled AI weights, your own YouTube session, and desktop icon—extract, click, and own it forever.
+              </p>
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-zinc-400 pt-0.5">
+                <span>1. Extract ZIP anywhere</span>
+                <span>•</span>
+                <span>2. Double-click <strong class="text-slate-700 dark:text-zinc-200">PureStem.exe</strong></span>
+                <span>•</span>
+                <span>Mac / Linux / Mobile: use Browser App (PWA)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:items-end gap-2 shrink-0">
+            <a
+              [href]="getDesktopDownloadUrl()"
+              download="PureStem-Portable-win64.zip"
+              class="w-full sm:w-auto px-4 py-3 rounded-xl bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-zinc-100 text-white dark:text-slate-950 font-semibold text-xs flex items-center justify-center gap-2 shadow-lg shadow-slate-900/15 transition-all active:scale-95 cursor-pointer">
+              <svg class="h-4 w-4 text-violet-300 dark:text-violet-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>
+                Download Windows App (.ZIP)
+                @if (localBundleSizeLabel()) {
+                  <span class="opacity-80 font-mono font-normal">({{ localBundleSizeLabel() }})</span>
+                }
+              </span>
+            </a>
+
+            @if (pwaService.canInstall() && !pwaService.isInstalled()) {
+              <button
+                type="button"
+                (click)="pwaService.promptInstall()"
+                class="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-white/80 dark:bg-zinc-800/80 hover:bg-white dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                <span>Or Install Cross-Platform Web App</span>
+              </button>
+            } @else {
+              <a
+                [href]="desktopReleasesPageUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-[11px] font-medium text-violet-700 dark:text-violet-300 hover:underline text-center sm:text-right">
+                View Windows Release &amp; Setup Guide →
+              </a>
+            }
+          </div>
+        </div>
+      </section>
+
     </div>
   `
 })
-export class UploadComponent {
+export class UploadComponent implements OnInit {
   readonly sessionService = inject(SessionService);
   readonly validator = inject(SourceValidationService);
   readonly engineService = inject(AudioEngineService);
+  readonly pwaService = inject(PwaService);
+
+  readonly desktopReleasesPageUrl = environment.desktopReleasesPageUrl;
+  readonly localBundleAvailable = signal<boolean>(false);
+  readonly localBundleSizeLabel = signal<string>('');
+
+  ngOnInit(): void {
+    this.probeLocalDesktopBundle();
+  }
+
+  private async probeLocalDesktopBundle(): Promise<void> {
+    if (typeof fetch === 'undefined') return;
+    try {
+      const controller = new AbortController();
+      const tid = window.setTimeout(() => controller.abort(), 2500);
+      const res = await fetch(`${this.engineService.backendApiUrl}/api/desktop/info`, { signal: controller.signal });
+      clearTimeout(tid);
+      if (res.ok) {
+        const info = await res.json();
+        if (info?.available) {
+          this.localBundleAvailable.set(true);
+          if (info.size_bytes > 0) {
+            const mb = Math.round(info.size_bytes / (1024 * 1024));
+            this.localBundleSizeLabel.set(`${mb} MB`);
+          }
+        }
+      }
+    } catch {
+      // Fallback seamlessly to public release URL
+    }
+  }
+
+  getDesktopDownloadUrl(): string {
+    if (this.localBundleAvailable()) {
+      return `${this.engineService.backendApiUrl}/api/desktop/download`;
+    }
+    return environment.desktopReleaseUrl;
+  }
 
   readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
 

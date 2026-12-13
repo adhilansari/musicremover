@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-export type ActivePlayerType = 'vocals' | 'instrumental' | null;
+export type ActivePlayerType = 'vocals' | null;
 
 @Injectable({
   providedIn: 'root'
@@ -13,12 +13,9 @@ export class AudioPlayerService {
 
   readonly currentlyPlaying = signal<ActivePlayerType>(null);
   readonly vocalsCurrentTime = signal<number>(0);
-  readonly instrumentalCurrentTime = signal<number>(0);
   readonly vocalsDuration = signal<number>(0);
-  readonly instrumentalDuration = signal<number>(0);
   readonly vocalsVolume = signal<number>(1);
-  readonly instrumentalVolume = signal<number>(1);
-  readonly isMuted = signal<{ vocals: boolean; instrumental: boolean }>({ vocals: false, instrumental: false });
+  readonly isMuted = signal<{ vocals: boolean }>({ vocals: false });
 
   // Frequency analysis data for canvas waveform visualization
   private frequencyData = new Uint8Array(64);
@@ -46,7 +43,7 @@ export class AudioPlayerService {
     return this.audioContext;
   }
 
-  registerPlayer(type: 'vocals' | 'instrumental', audioElement: HTMLAudioElement): void {
+  registerPlayer(type: 'vocals', audioElement: HTMLAudioElement): void {
     // Release previous if any
     const existing = this.audioElements.get(type);
     if (existing) {
@@ -57,19 +54,11 @@ export class AudioPlayerService {
     this.audioElements.set(type, audioElement);
 
     audioElement.addEventListener('timeupdate', () => {
-      if (type === 'vocals') {
-        this.vocalsCurrentTime.set(audioElement.currentTime);
-      } else {
-        this.instrumentalCurrentTime.set(audioElement.currentTime);
-      }
+      this.vocalsCurrentTime.set(audioElement.currentTime);
     });
 
     audioElement.addEventListener('loadedmetadata', () => {
-      if (type === 'vocals') {
-        this.vocalsDuration.set(audioElement.duration || 0);
-      } else {
-        this.instrumentalDuration.set(audioElement.duration || 0);
-      }
+      this.vocalsDuration.set(audioElement.duration || 0);
     });
 
     audioElement.addEventListener('ended', () => {
@@ -97,18 +86,14 @@ export class AudioPlayerService {
     }
   }
 
-  switchTrackSource(type: 'vocals' | 'instrumental', newSrc: string): void {
+  switchTrackSource(type: 'vocals', newSrc: string): void {
     const audio = this.audioElements.get(type);
     if (!audio) return;
     const wasPlaying = this.currentlyPlaying() === type;
     audio.pause();
     audio.src = newSrc;
     audio.currentTime = 0;
-    if (type === 'vocals') {
-      this.vocalsCurrentTime.set(0);
-    } else {
-      this.instrumentalCurrentTime.set(0);
-    }
+    this.vocalsCurrentTime.set(0);
     audio.load();
     if (wasPlaying) {
       audio.play().then(() => {
@@ -119,7 +104,7 @@ export class AudioPlayerService {
     }
   }
 
-  togglePlay(type: 'vocals' | 'instrumental'): void {
+  togglePlay(type: 'vocals'): void {
     const audio = this.audioElements.get(type);
     if (!audio) return;
 
@@ -127,13 +112,6 @@ export class AudioPlayerService {
       audio.pause();
       this.currentlyPlaying.set(null);
       return;
-    }
-
-    // Stop other player first (Mutual exclusion)
-    const otherType: 'vocals' | 'instrumental' = type === 'vocals' ? 'instrumental' : 'vocals';
-    const otherAudio = this.audioElements.get(otherType);
-    if (otherAudio && !otherAudio.paused) {
-      otherAudio.pause();
     }
 
     this.initAudioContext();
@@ -146,28 +124,20 @@ export class AudioPlayerService {
     });
   }
 
-  seek(type: 'vocals' | 'instrumental', seconds: number): void {
+  seek(type: 'vocals', seconds: number): void {
     const audio = this.audioElements.get(type);
     if (!audio) return;
     audio.currentTime = Math.max(0, Math.min(seconds, audio.duration || 0));
-    if (type === 'vocals') {
-      this.vocalsCurrentTime.set(audio.currentTime);
-    } else {
-      this.instrumentalCurrentTime.set(audio.currentTime);
-    }
+    this.vocalsCurrentTime.set(audio.currentTime);
   }
 
-  setVolume(type: 'vocals' | 'instrumental', volume: number): void {
+  setVolume(type: 'vocals', volume: number): void {
     const audio = this.audioElements.get(type);
     const clamped = Math.max(0, Math.min(1, volume));
     if (audio) {
       audio.volume = clamped;
     }
-    if (type === 'vocals') {
-      this.vocalsVolume.set(clamped);
-    } else {
-      this.instrumentalVolume.set(clamped);
-    }
+    this.vocalsVolume.set(clamped);
   }
 
   stopAll(): void {
@@ -179,7 +149,6 @@ export class AudioPlayerService {
     }
     this.currentlyPlaying.set(null);
     this.vocalsCurrentTime.set(0);
-    this.instrumentalCurrentTime.set(0);
   }
 
   releaseAll(): void {

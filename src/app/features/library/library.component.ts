@@ -719,12 +719,12 @@ export class LibraryComponent {
     this.searchQuery.set(val);
   }
 
-  async playSong(song: SavedSong, stem: 'vocals' | 'instrumental' = 'vocals'): Promise<void> {
+  async playSong(song: SavedSong, stem: 'vocals' = 'vocals'): Promise<void> {
     this.playerService.stopAll();
     await this.libraryService.playSong(song, stem);
   }
 
-  async switchActiveStem(stem: 'vocals' | 'instrumental'): Promise<void> {
+  async switchActiveStem(stem: 'vocals'): Promise<void> {
     await this.libraryService.switchActiveStem(stem);
   }
 
