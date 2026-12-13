@@ -96,6 +96,40 @@ export class SessionService {
     }
   }
 
+  async resumeSeparation(): Promise<void> {
+    const job = this.audioEngine.resumableJob();
+    if (!job) {
+      this.sessionError.set('No previous processing task is available to resume.');
+      return;
+    }
+
+    this.isProcessing.set(true);
+    this.sessionError.set(null);
+    this.backgroundCompletedSongTitle.set(null);
+
+    try {
+      const result = await this.audioEngine.resumeJob(job.jobId, job.format, job.title);
+      this.separationResult.set(result);
+
+      const source = this.currentSource();
+      try {
+        const cleanTitle = (source?.sourceType === 'youtube' && source?.youtubeMetadata?.title)
+          ? source.youtubeMetadata.title
+          : (result.sourceFilename || job.title);
+        const thumb = source?.youtubeMetadata?.thumbnailUrl;
+        await this.libraryService.saveSeparation(result, cleanTitle, thumb);
+        this.backgroundCompletedSongTitle.set(cleanTitle);
+      } catch (saveErr) {
+        console.warn('[PureStem] Auto-save to library notice:', saveErr);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not resume processing task';
+      this.sessionError.set(message);
+    } finally {
+      this.isProcessing.set(false);
+    }
+  }
+
   async cancelProcessing(): Promise<void> {
     await this.audioEngine.cancelCurrentJob();
     this.isProcessing.set(false);
@@ -127,6 +161,9 @@ export class SessionService {
    * 6. Clears all component signals
    */
   async clearSession(isUnloading: boolean = false): Promise<void> {
+    if (!isUnloading) {
+      this.audioEngine.clearResumableJob();
+    }
     // 1. Stop audio playback and release contexts
     this.audioPlayer.releaseAll();
 

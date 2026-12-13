@@ -319,13 +319,64 @@ import { AudioSource, OutputFormat, YouTubeMetadata } from '../../models/audio.m
           </span>
         </div>
 
+        <!-- Resumable Task Recovery Banner (e.g. after mobile disconnect/tab refresh) -->
+        @if (engineService.resumableJob() && !(validationError() || sessionService.sessionError())) {
+          <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-2.5">
+              <svg class="h-4 w-4 shrink-0 text-amber-400 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+              </svg>
+              <div>
+                <p class="font-semibold text-amber-100">Previous task in progress: {{ engineService.resumableJob()!.title }}</p>
+                <p class="text-[11px] text-amber-300/80">Reconnect to check if your stems finished processing on the server.</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                (click)="sessionService.resumeSeparation()"
+                class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs transition-colors cursor-pointer">
+                Resume Task
+              </button>
+              <button
+                type="button"
+                (click)="engineService.clearResumableJob()"
+                class="px-2.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs transition-colors cursor-pointer">
+                Dismiss
+              </button>
+            </div>
+          </div>
+        }
+
         <!-- Validation or Session Error Banner -->
         @if (validationError() || sessionService.sessionError()) {
-          <div class="rounded-xl bg-red-500/10 border border-red-500/30 p-3.5 text-xs text-red-300 flex items-center gap-2.5">
-            <svg class="h-4 w-4 shrink-0 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-            </svg>
-            <span>{{ validationError() || sessionService.sessionError() }}</span>
+          <div class="rounded-xl bg-red-500/10 border border-red-500/30 p-3.5 text-xs text-red-300 space-y-2.5">
+            <div class="flex items-start gap-2.5">
+              <svg class="h-4 w-4 shrink-0 text-red-400 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              <span class="break-words min-w-0">{{ validationError() || sessionService.sessionError() }}</span>
+            </div>
+            @if (engineService.resumableJob() || hasValidSource()) {
+              <div class="flex flex-wrap items-center gap-2 pl-6">
+                @if (engineService.resumableJob()) {
+                  <button
+                    type="button"
+                    (click)="sessionService.resumeSeparation()"
+                    class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold text-[11px] transition-colors cursor-pointer">
+                    Resume Task
+                  </button>
+                }
+                @if (hasValidSource()) {
+                  <button
+                    type="button"
+                    (click)="onStartSeparation()"
+                    class="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-100 font-semibold text-[11px] transition-colors cursor-pointer">
+                    Retry
+                  </button>
+                }
+              </div>
+            }
           </div>
         }
 

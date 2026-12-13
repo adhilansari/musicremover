@@ -15,6 +15,7 @@ import base64
 import importlib.util
 import logging
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -77,6 +78,7 @@ def detect_pot_provider(js_runtimes: Optional[Dict[str, Dict[str, Any]]] = None)
         candidate_homes.append(Path(env_home))
     candidate_homes.extend([
         Path("/opt/bgutil-ytdlp-pot-provider/server"),
+        Path("/tmp/bgutil-ytdlp-pot-provider/server"),
         Path(__file__).resolve().parent / "bgutil-ytdlp-pot-provider" / "server",
     ])
 
@@ -103,6 +105,43 @@ def detect_pot_provider(js_runtimes: Optional[Dict[str, Dict[str, Any]]] = None)
     return {"mode": "none", "detail": None, "extractor_args": {}}
 
 
+def _normalize_cookie_text(raw_text: str) -> str:
+    """
+    Decodes base64 cookie payloads (even without '# Netscape' prefix or with BOM/whitespace)
+    and normalizes 7-column space-separated lines into tab-separated Netscape format.
+    """
+    text = raw_text.strip().lstrip("\ufeff")
+    if not text:
+        return ""
+
+    # If it looks like base64 (no tabs and reasonably long), try decoding
+    if "\t" not in text and len(text) >= 40:
+        compact = re.sub(r"\s+", "", text)
+        try:
+            decoded = base64.b64decode(compact, validate=True).decode("utf-8", errors="ignore").lstrip("\ufeff")
+            if "\t" in decoded or "youtube.com" in decoded or "# Netscape" in decoded or "# HTTP" in decoded:
+                text = decoded
+        except Exception:
+            pass
+
+    # Normalize space-separated Netscape lines (7 whitespace columns) if tabs were stripped
+    normalized_lines: List[str] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            normalized_lines.append(line)
+            continue
+        if "\t" in line:
+            normalized_lines.append(line)
+        else:
+            parts = stripped.split(None, 6)
+            if len(parts) == 7 and parts[1].upper() in ("TRUE", "FALSE") and parts[3].upper() in ("TRUE", "FALSE"):
+                normalized_lines.append("\t".join(parts))
+            else:
+                normalized_lines.append(line)
+    return "\n".join(normalized_lines)
+
+
 def _has_valid_cookie_lines(text: str) -> bool:
     """Checks that a Netscape cookie file has at least one real cookie row."""
     for line in text.splitlines():
@@ -123,12 +162,7 @@ def resolve_cookie_file(job_dir: Path, base_dir: Optional[Path] = None) -> Optio
     cookies_env = os.environ.get("YOUTUBE_COOKIES") or os.environ.get("COOKIES_TXT")
 
     if cookies_env and cookies_env.strip():
-        raw_text = cookies_env.strip()
-        if raw_text.startswith("IyBOZXRzY2FwZQ"):  # base64 for '# Netscape'
-            try:
-                raw_text = base64.b64decode(raw_text).decode("utf-8")
-            except Exception:
-                pass
+        raw_text = _normalize_cookie_text(cookies_env)
         if _has_valid_cookie_lines(raw_text):
             cookie_file = job_dir / "yt_cookies.txt"
             cookie_file.write_text(raw_text, encoding="utf-8")
@@ -205,7 +239,8 @@ def get_youtube_diagnostics(base_dir: Optional[Path] = None) -> Dict[str, Any]:
     )
 
     base = base_dir or Path(__file__).resolve().parent
-    cookies_configured = bool((os.environ.get("YOUTUBE_COOKIES") or os.environ.get("COOKIES_TXT") or "").strip())
+    env_cookies = (os.environ.get("YOUTUBE_COOKIES") or os.environ.get("COOKIES_TXT") or "").strip()
+    cookies_configured = bool(env_cookies and _has_valid_cookie_lines(_normalize_cookie_text(env_cookies)))
     if not cookies_configured:
         for path in (
             Path("/etc/secrets/www.youtube.com_cookies.txt"),

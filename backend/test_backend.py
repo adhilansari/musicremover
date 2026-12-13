@@ -136,6 +136,22 @@ class TestBackend(unittest.TestCase):
             (base / "cookies_browser.txt").write_text("# comment\nedge\n", encoding="utf-8")
             self.assertEqual(resolve_cookies_browser(base_dir=base), ("edge",))
 
+    def test_normalize_cookie_text_base64_and_spaces(self):
+        import base64
+        from backend.youtube_extractor import _normalize_cookie_text, _has_valid_cookie_lines
+
+        # Base64 with BOM and '# HTTP Cookie File' (not '# Netscape')
+        raw = "\ufeff# HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc123\n"
+        b64 = base64.b64encode(raw.encode("utf-8")).decode("ascii")
+        decoded = _normalize_cookie_text(b64)
+        self.assertTrue(_has_valid_cookie_lines(decoded))
+
+        # Space-separated 7-column paste fallback
+        spaced = ".youtube.com TRUE / TRUE 1831487618 HSID testval"
+        norm_spaced = _normalize_cookie_text(spaced)
+        self.assertTrue(_has_valid_cookie_lines(norm_spaced))
+        self.assertIn("\t", norm_spaced)
+
     def test_resolve_cookie_file_ignores_empty_and_copies_valid(self):
         import os
         from unittest.mock import patch

@@ -88,9 +88,16 @@ jobs_lock = threading.Lock()
 jobs: Dict[str, Dict[str, Any]] = {}
 
 # Demucs Model Singleton
+# On Hugging Face ZeroGPU, CUDA is only allocated inside @spaces.GPU Gradio request handlers,
+# never in background FastAPI worker threads. Force CPU there so the 16 GB RAM host never crashes.
 model_lock = threading.Lock()
 _demucs_model = None
-_model_device = "cuda" if torch.cuda.is_available() else "cpu"
+_is_zerogpu = (
+    os.environ.get("SPACES_ZERO_GPU", "").strip().lower() in ("1", "true", "yes")
+    or os.environ.get("ZERO_GPU_PATCH", "").strip().lower() in ("1", "true", "yes")
+    or (bool(os.environ.get("SPACE_ID")) and not isinstance(spaces, _SpacesStub))
+)
+_model_device = "cpu" if _is_zerogpu else ("cuda" if torch.cuda.is_available() else "cpu")
 
 def get_model():
     global _demucs_model
@@ -722,6 +729,42 @@ try:
         app = gr.mount_gradio_app(app, demo, path="/")
 except Exception as e:
     print(f"[Gradio Mount Notice]: {e}")
+
+def _ensure_bgutil_pot_server() -> None:
+    """Best-effort setup of bgutil PO Token script server for Hugging Face Spaces."""
+    target = Path("/tmp/bgutil-ytdlp-pot-provider")
+    if (target / "server" / "src" / "generate_once.ts").exists():
+        return
+    if Path("/opt/bgutil-ytdlp-pot-provider/server/src/generate_once.ts").exists():
+        return
+    try:
+        import subprocess
+        deno_bin = shutil.which("deno")
+        if not deno_bin:
+            try:
+                import deno as deno_pkg  # type: ignore
+                deno_bin = getattr(deno_pkg, "find_deno_bin", lambda: None)()
+            except Exception:
+                deno_bin = None
+        if not deno_bin:
+            return
+        logger.info("Bootstrapping bgutil PO Token provider script server in /tmp/bgutil-ytdlp-pot-provider...")
+        subprocess.run(
+            ["git", "clone", "--depth", "1", "--branch", "2.0.2", "https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git", str(target)],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45
+        )
+        subprocess.run(
+            [str(deno_bin), "install", "--frozen"],
+            cwd=str(target / "server"),
+            check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60
+        )
+        logger.info("bgutil PO Token provider script server ready")
+    except Exception as e:
+        logger.warning(f"bgutil PO Token bootstrap notice: {e}")
+
+
+threading.Thread(target=_ensure_bgutil_pot_server, daemon=True).start()
+
 
 if __name__ == "__main__":
     import uvicorn

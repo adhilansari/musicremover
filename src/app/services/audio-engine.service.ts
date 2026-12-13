@@ -38,6 +38,7 @@ export class AudioEngineService {
   private worker: Worker | null = null;
   private pollTimeoutId: number | null = null;
   private pollCancelled = false;
+  private readonly resumableStorageKey = 'purestem_resumable_job';
 
   readonly activeEngine = signal<ProcessingEngineType>('local-ai');
   readonly backendHealth = signal<EngineHealth>({
@@ -51,8 +52,10 @@ export class AudioEngineService {
   readonly currentStage = signal<string>('');
   readonly errorMessage = signal<string | null>(null);
   readonly activeJobId = signal<string | null>(null);
+  readonly resumableJob = signal<{ jobId: string; format: OutputFormat; title: string; backendUrl: string } | null>(null);
 
   constructor() {
+    this.restoreResumableJob();
     this.checkBackendHealth();
     // Heartbeat every 5 seconds to automatically detect when backend becomes available
     if (typeof window !== 'undefined') {
@@ -138,10 +141,51 @@ export class AudioEngineService {
     }
 
     const { job_id } = await res.json();
+    const title = songTitle || 'YouTube Song';
+    this.saveResumableJob(job_id, format, title);
     this.activeJobId.set(job_id);
     this.processingStatus.set('processing');
 
-    return this.pollJobCompletion(job_id, format, songTitle || 'YouTube Song');
+    return this.pollJobCompletion(job_id, format, title);
+  }
+
+  async resumeJob(jobId: string, format: OutputFormat, fallbackName: string): Promise<SeparationResult> {
+    this.errorMessage.set(null);
+    this.activeJobId.set(jobId);
+    this.processingStatus.set('processing');
+    this.currentStage.set('Reconnecting to Backend Task');
+    return this.pollJobCompletion(jobId, format, fallbackName);
+  }
+
+  clearResumableJob(): void {
+    this.resumableJob.set(null);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(this.resumableStorageKey);
+      } catch {}
+    }
+  }
+
+  private saveResumableJob(jobId: string, format: OutputFormat, title: string): void {
+    const info = { jobId, format, title, backendUrl: this.backendApiUrl };
+    this.resumableJob.set(info);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(this.resumableStorageKey, JSON.stringify(info));
+      } catch {}
+    }
+  }
+
+  private restoreResumableJob(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(this.resumableStorageKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.jobId === 'string' && parsed.backendUrl === this.backendApiUrl) {
+        this.resumableJob.set(parsed);
+      }
+    } catch {}
   }
 
   private async separateWithBackend(file: File, format: OutputFormat): Promise<SeparationResult> {
@@ -163,6 +207,7 @@ export class AudioEngineService {
     }
 
     const { job_id } = await uploadRes.json();
+    this.saveResumableJob(job_id, format, file.name);
     this.activeJobId.set(job_id);
     this.processingStatus.set('processing');
 
@@ -181,8 +226,32 @@ export class AudioEngineService {
         this.pollTimeoutId = window.setTimeout(pollOnce, delayMs);
       };
 
+      const onVisibilityChange = () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !this.pollCancelled) {
+          transientErrors = 0;
+          if (this.pollTimeoutId !== null) {
+            clearTimeout(this.pollTimeoutId);
+            this.pollTimeoutId = null;
+          }
+          scheduleNext(150);
+        }
+      };
+
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', onVisibilityChange);
+      }
+
+      const cleanupListeners = () => {
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', onVisibilityChange);
+        }
+      };
+
       const pollOnce = async () => {
-        if (this.pollCancelled) return;
+        if (this.pollCancelled) {
+          cleanupListeners();
+          return;
+        }
         try {
           const controller = new AbortController();
           const reqTimeout = window.setTimeout(() => controller.abort(), 8000);
@@ -196,9 +265,13 @@ export class AudioEngineService {
             clearTimeout(reqTimeout);
           }
 
-          if (this.pollCancelled) return;
+          if (this.pollCancelled) {
+            cleanupListeners();
+            return;
+          }
 
           if (statusRes.status === 404) {
+            this.clearResumableJob();
             throw new Error(
               'Lost connection to processing task (server restarted or job expired). ' +
               'If using a 512 MB free cloud server, try a shorter track or run locally for full memory.'
@@ -319,15 +392,21 @@ export class AudioEngineService {
               createdAt: Date.now()
             };
 
+            this.clearResumableJob();
+            cleanupListeners();
             this.processingStatus.set('completed');
             resolve(result);
           } else if (job.status === 'failed') {
             this.clearPolling();
+            this.clearResumableJob();
+            cleanupListeners();
             this.processingStatus.set('failed');
             this.errorMessage.set(job.error || 'Separation failed');
             reject(new Error(job.error || 'Audio separation failed.'));
           } else if (job.status === 'cancelled') {
             this.clearPolling();
+            this.clearResumableJob();
+            cleanupListeners();
             this.processingStatus.set('cancelled');
             reject(new Error('Job was cancelled.'));
           } else {
@@ -343,6 +422,7 @@ export class AudioEngineService {
             }
           }
           this.clearPolling();
+          cleanupListeners();
           this.processingStatus.set('failed');
           const msg = err instanceof Error ? err.message : 'Separation error occurred';
           this.errorMessage.set(msg);
@@ -504,6 +584,7 @@ export class AudioEngineService {
       this.terminateWorker();
     }
 
+    this.clearResumableJob();
     this.activeJobId.set(null);
     this.processingStatus.set('cancelled');
     this.currentStage.set('Processing Cancelled');
