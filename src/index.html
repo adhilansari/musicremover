@@ -6,11 +6,11 @@
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="PureStem is a privacy-first AI music separation tool that lets you isolate vocals from instrumental tracks with pristine quality. No account, no cloud retention, direct device download." />
-    <meta name="theme-color" content="#07090e" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#f8f7fc" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="PureStem" />
     
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
@@ -25,34 +25,50 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
 
+    <script>
+      try {
+        if (localStorage.getItem('purestem_theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = 'dark';
+        }
+      } catch (e) {}
+    </script>
+
     <style>
       @keyframes pwa-splash-bar {
         0% { left: -50%; }
         50% { left: 25%; }
         100% { left: 100%; }
       }
+      html.dark #pwa-splash {
+        background: #07090e !important;
+        color: #ffffff !important;
+      }
+      html.dark #pwa-splash-title {
+        color: #ffffff !important;
+      }
     </style>
   </head>
-  <body class="bg-[#07090e] text-zinc-100 antialiased selection:bg-violet-600/30 selection:text-violet-200 min-h-screen overflow-x-hidden font-sans">
+  <body class="bg-[#f8f7fc] dark:bg-[#07090e] text-slate-900 dark:text-zinc-100 antialiased selection:bg-violet-500/20 selection:text-violet-900 dark:selection:bg-violet-600/30 dark:selection:text-violet-200 min-h-screen overflow-x-hidden font-sans transition-colors duration-300">
     <app-root>
       <!-- PWA Launch Splash Screen (automatically replaced on Angular hydration) -->
-      <div id="pwa-splash" style="position:fixed;inset:0;background:#07090e;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;font-family:'Outfit',sans-serif;color:#fff;">
+      <div id="pwa-splash" style="position:fixed;inset:0;background:linear-gradient(135deg,#fbfaff 0%,#f2effc 50%,#eef7fc 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;font-family:'Outfit',sans-serif;color:#0f172a;">
         <div style="position:relative;width:80px;height:80px;display:flex;align-items:center;justify-content:center;margin-bottom:16px;">
-          <img src="favicon.svg" alt="PureStem Logo" style="width:72px;height:72px;filter:drop-shadow(0 0 28px rgba(139,92,246,0.55));" />
+          <img src="favicon.svg" alt="PureStem Logo" style="width:72px;height:72px;filter:drop-shadow(0 10px 24px rgba(124,58,237,0.3));" />
         </div>
-        <div style="font-size:24px;font-weight:700;letter-spacing:-0.03em;color:#ffffff;">
-          Pure<span style="color:#a78bfa;">Stem</span>
+        <div id="pwa-splash-title" style="font-size:24px;font-weight:700;letter-spacing:-0.03em;color:#0f172a;">
+          Pure<span style="color:#7c3aed;">Stem</span>
         </div>
-        <div style="font-size:11px;color:#a1a1aa;margin-top:6px;letter-spacing:0.06em;text-transform:uppercase;font-weight:500;">
+        <div style="font-size:11px;color:#64748b;margin-top:6px;letter-spacing:0.06em;text-transform:uppercase;font-weight:600;">
           Privacy-First AI Audio
         </div>
-        <div style="width:54px;height:3px;background:rgba(255,255,255,0.08);border-radius:99px;margin-top:24px;overflow:hidden;position:relative;">
+        <div style="width:54px;height:3px;background:rgba(124,58,237,0.14);border-radius:99px;margin-top:24px;overflow:hidden;position:relative;">
           <div style="position:absolute;top:0;bottom:0;width:50%;background:linear-gradient(90deg,#7c3aed,#06b6d4);border-radius:99px;animation:pwa-splash-bar 1.3s infinite ease-in-out;"></div>
         </div>
       </div>
     </app-root>
     <noscript>
-      <div style="padding: 2rem; text-align: center; color: #fff; background: #07090e; min-height: 100vh; font-family: sans-serif;">
+      <div style="padding: 2rem; text-align: center; color: #0f172a; background: #f8f7fc; min-height: 100vh; font-family: sans-serif;">
         <h2>JavaScript Required</h2>
         <p>PureStem requires JavaScript to perform AI audio processing and Web Audio playback on your device.</p>
       </div>

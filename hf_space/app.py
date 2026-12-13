@@ -398,55 +398,21 @@ def process_separation_sync(job_id: str, input_path: Path, output_format: str = 
             jobs[job_id]["stage"] = "Encoding MP3 & Creating Archive"
             jobs[job_id]["progress"] = 90
 
-        # Encode MP3 versions using ffmpeg
+        # Encode MP3 versions concurrently using ffmpeg
         vocals_mp3_path = job_dir / "vocals.mp3"
         vocals_trimmed_mp3_path = job_dir / "vocals_trimmed.mp3"
         instrumental_mp3_path = job_dir / "instrumental.mp3"
 
         import subprocess
-        # Convert to 320k MP3 using ffmpeg
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", str(vocals_wav_path), "-b:a", "320k", str(vocals_mp3_path)],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
-        )
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", str(vocals_trimmed_wav_path), "-b:a", "320k", str(vocals_trimmed_mp3_path)],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
-        )
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", str(instrumental_wav_path), "-b:a", "320k", str(instrumental_mp3_path)],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
-        )
+        ffmpeg_procs = [
+            subprocess.Popen(["ffmpeg", "-y", "-i", str(vocals_wav_path), "-b:a", "320k", str(vocals_mp3_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
+            subprocess.Popen(["ffmpeg", "-y", "-i", str(vocals_trimmed_wav_path), "-b:a", "320k", str(vocals_trimmed_mp3_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
+            subprocess.Popen(["ffmpeg", "-y", "-i", str(instrumental_wav_path), "-b:a", "320k", str(instrumental_mp3_path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
+        ]
+        for proc in ffmpeg_procs:
+            proc.wait()
 
-        # Create ZIP bundle with tracks matching real song/YouTube title
-        raw_name = jobs.get(job_id, {}).get("filename", "PureStem Track")
-        base_name = clean_and_sanitize_filename(Path(raw_name).stem)
-
-        import zipfile
-        zip_path = job_dir / "tracks.zip"
-        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-            zf.write(vocals_wav_path, arcname=f"{base_name} — Vocals (Original).wav")
-            zf.write(vocals_trimmed_wav_path, arcname=f"{base_name} — Vocals (Continuous).wav")
-            zf.write(instrumental_wav_path, arcname=f"{base_name} — Instrumental.wav")
-            if vocals_mp3_path.exists():
-                zf.write(vocals_mp3_path, arcname=f"{base_name} — Vocals (Original).mp3")
-            if vocals_trimmed_mp3_path.exists():
-                zf.write(vocals_trimmed_mp3_path, arcname=f"{base_name} — Vocals (Continuous).mp3")
-            if instrumental_mp3_path.exists():
-                zf.write(instrumental_mp3_path, arcname=f"{base_name} — Instrumental.mp3")
-            
-            manifest_info = (
-                f"PureStem Audio Separation & Smart Gap Trimming\n"
-                f"Title: {base_name}\n"
-                f"----------------------------------------------\n"
-                f"Generated with HTDemucs AI Music Remover.\n\n"
-                f"- Vocals (Original): Isolated vocal stem retaining original song synchronization.\n"
-                f"- Vocals (Continuous): Long non-vocal pauses (>2s) trimmed to 0.8s breath pauses for seamless vocal listening.\n"
-                f"- Instrumental: Full accompaniment with vocals completely removed.\n\n"
-                f"Privacy Notice: Source audio was processed temporarily and immediately purged.\n"
-            )
-            zf.writestr(f"README_{base_name}.txt", manifest_info)
-
+        # ZIP archive is built lazily on-demand only if /stream/zip is requested.
         # Retain original uploaded file so user can download the unedited source file;
         # full cleanup happens when job is purged or session is cleared.
 
@@ -660,6 +626,31 @@ def stream_track(
             raise HTTPException(status_code=404, detail="Original unedited audio file not found")
     elif track_type == "zip":
         file_path = job_dir / "tracks.zip"
+        if not file_path.exists():
+            import zipfile
+            with zipfile.ZipFile(file_path, "w", zipfile.ZIP_STORED) as zf:
+                for src_name, arc_suffix in [
+                    ("vocals.wav", "Vocals (Original).wav"),
+                    ("vocals_trimmed.wav", "Vocals (Continuous).wav"),
+                    ("instrumental.wav", "Instrumental.wav"),
+                    ("vocals.mp3", "Vocals (Original).mp3"),
+                    ("vocals_trimmed.mp3", "Vocals (Continuous).mp3"),
+                    ("instrumental.mp3", "Instrumental.mp3"),
+                ]:
+                    src_p = job_dir / src_name
+                    if src_p.exists():
+                        zf.write(src_p, arcname=f"{base_clean} — {arc_suffix}")
+                manifest_info = (
+                    f"PureStem Audio Separation & Smart Gap Trimming\n"
+                    f"Title: {base_clean}\n"
+                    f"----------------------------------------------\n"
+                    f"Generated with HTDemucs AI Music Remover.\n\n"
+                    f"- Vocals (Original): Isolated vocal stem retaining original song synchronization.\n"
+                    f"- Vocals (Continuous): Long non-vocal pauses (>2s) trimmed to 0.8s breath pauses for seamless vocal listening.\n"
+                    f"- Instrumental: Full accompaniment with vocals completely removed.\n\n"
+                    f"Privacy Notice: Source audio was processed temporarily and immediately purged.\n"
+                )
+                zf.writestr(f"README_{base_clean}.txt", manifest_info)
         filename = f"{base_clean} — Separated Stems.zip"
         media_type = "application/zip"
     else:

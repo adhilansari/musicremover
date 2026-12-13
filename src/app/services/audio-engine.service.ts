@@ -291,55 +291,66 @@ export class AudioEngineService {
           transientErrors = 0;
 
           const job = await statusRes.json();
-          this.progressPercentage.set(job.progress || 0);
-          this.currentStage.set(job.stage || 'Processing');
+          const rawProgress = Number(job.progress || 0);
+          if (job.status !== 'completed') {
+            // Reserve 92% -> 100% for downloading the separated stem files cleanly
+            this.progressPercentage.set(Math.min(92, rawProgress));
+            this.currentStage.set(job.stage || 'Processing');
+          }
 
           if (job.status === 'completed') {
             this.clearPolling();
-            this.currentStage.set('Downloading Pristine Stems');
+            this.progressPercentage.set(94);
+            this.currentStage.set('Downloading Separated Stems (0/3)');
 
-            // Fetch vocals blob (original timing)
-            const vocalsRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}/stream/vocals?format=${format}`);
-            const vocalsBlob = await vocalsRes.blob();
-
-            // Fetch vocals_trimmed blob (gap-trimmed for continuous singing)
-            let vocalsTrimmedBlob: Blob | undefined;
-            let vocalsTrimmedUrl: string | undefined;
-            try {
-              const trimmedRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}/stream/vocals_trimmed?format=${format}`);
-              if (trimmedRes.ok) {
-                vocalsTrimmedBlob = await trimmedRes.blob();
-                vocalsTrimmedUrl = URL.createObjectURL(vocalsTrimmedBlob);
+            const fetchStemBlob = async (url: string, required: boolean): Promise<Blob | undefined> => {
+              const dlController = new AbortController();
+              const dlTimeout = window.setTimeout(() => dlController.abort(), 90000);
+              try {
+                const res = await fetch(url, { signal: dlController.signal, cache: 'no-store' });
+                if (!res.ok) {
+                  if (required) {
+                    throw new Error(`Failed to download stem (HTTP ${res.status}). Click Resume/Retry to recover your completed stems.`);
+                  }
+                  return undefined;
+                }
+                return await res.blob();
+              } catch (err) {
+                if (required) throw err;
+                return undefined;
+              } finally {
+                clearTimeout(dlTimeout);
               }
-            } catch {}
+            };
 
-            // Fetch instrumental blob
-            const instRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}/stream/instrumental?format=${format}`);
-            const instBlob = await instRes.blob();
+            let completedDownloads = 0;
+            const markStemDone = <T>(promise: Promise<T>): Promise<T> =>
+              promise.then((val) => {
+                completedDownloads += 1;
+                this.progressPercentage.set(Math.min(99, 94 + completedDownloads * 2));
+                this.currentStage.set(`Downloading Separated Stems (${completedDownloads}/3)`);
+                return val;
+              });
 
-            // Fetch original unedited audio blob if available
-            let originalBlob: Blob | undefined;
-            let originalUrl: string | undefined;
-            try {
-              const origRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}/stream/original`);
-              if (origRes.ok) {
-                originalBlob = await origRes.blob();
-                originalUrl = URL.createObjectURL(originalBlob);
-              }
-            } catch {}
+            // Download only the selected format stems concurrently in parallel.
+            // ZIP bundles are generated instantaneously client-side via JSZip, and Original audio
+            // is fetched on-demand only if the user clicks "Download Original (Unedited)".
+            const [vocalsBlob, vocalsTrimmedBlob, instBlob] = await Promise.all([
+              markStemDone(fetchStemBlob(`${this.backendApiUrl}/api/jobs/${job_id}/stream/vocals?format=${format}`, true)),
+              markStemDone(fetchStemBlob(`${this.backendApiUrl}/api/jobs/${job_id}/stream/vocals_trimmed?format=${format}`, false)),
+              markStemDone(fetchStemBlob(`${this.backendApiUrl}/api/jobs/${job_id}/stream/instrumental?format=${format}`, true)),
+            ]);
 
-            // Fetch zip blob if available
-            let zipBlob: Blob | undefined;
-            try {
-              const zipRes = await fetch(`${this.backendApiUrl}/api/jobs/${job_id}/stream/zip`);
-              if (zipRes.ok) {
-                zipBlob = await zipRes.blob();
-              }
-            } catch {}
+            if (!vocalsBlob || !instBlob) {
+              throw new Error('Could not retrieve completed stems from server.');
+            }
+
+            this.progressPercentage.set(100);
+            this.currentStage.set('Finalizing Workspace');
 
             const vocalsUrl = URL.createObjectURL(vocalsBlob);
+            const vocalsTrimmedUrl = vocalsTrimmedBlob ? URL.createObjectURL(vocalsTrimmedBlob) : undefined;
             const instUrl = URL.createObjectURL(instBlob);
-            const zipUrl = zipBlob ? URL.createObjectURL(zipBlob) : undefined;
 
             const durationSec = job.duration || (Date.now() - startTime) / 1000;
             const trimmedDurationSec = job.trimmed_duration || durationSec;
@@ -379,16 +390,6 @@ export class AudioEngineService {
                 format,
                 duration: durationSec
               },
-              original: (originalBlob && originalUrl) ? {
-                trackType: 'original',
-                title: `${this.stripExtension(displayName)} — Original Audio`,
-                blobUrl: originalUrl,
-                blob: originalBlob,
-                format: 'wav',
-                duration: durationSec
-              } : undefined,
-              zipBlobUrl: zipUrl,
-              zipBlob,
               createdAt: Date.now()
             };
 

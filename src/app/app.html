@@ -1,4 +1,47 @@
-<div class="min-h-screen flex flex-col bg-[#07090e] text-zinc-100 selection:bg-violet-600/30 selection:text-violet-200">
+<!-- Atmospheric Studio Light Backdrop with Subtle Textures & Acoustic Waves -->
+<div class="ps-backdrop" aria-hidden="true">
+  <div class="ps-dot-grid"></div>
+  <div class="ps-orb ps-orb-violet"></div>
+  <div class="ps-orb ps-orb-sky"></div>
+  <div class="ps-orb ps-orb-rose"></div>
+
+  <!-- Decorative Acoustic Concentric Rings & Harmonic Sine Waves -->
+  <svg
+    class="absolute inset-0 w-full h-full text-violet-600/10 dark:text-violet-400/10"
+    viewBox="0 0 1440 900"
+    fill="none"
+    preserveAspectRatio="xMidYMid slice">
+    <circle cx="1260" cy="140" r="220" stroke="currentColor" stroke-width="1" stroke-dasharray="4 8" />
+    <circle cx="1260" cy="140" r="320" stroke="currentColor" stroke-width="0.75" />
+    <circle cx="150" cy="760" r="240" stroke="currentColor" stroke-width="1" stroke-dasharray="3 9" />
+    <path
+      d="M-60 470 C 180 390, 340 560, 580 470 C 820 380, 1020 550, 1260 450 C 1360 410, 1440 430, 1520 460"
+      stroke="url(#psWaveGrad1)"
+      stroke-width="1.5" />
+    <path
+      d="M-60 510 C 200 590, 420 420, 680 510 C 920 595, 1140 425, 1500 505"
+      stroke="url(#psWaveGrad2)"
+      stroke-width="1.2"
+      opacity="0.75" />
+    <defs>
+      <linearGradient id="psWaveGrad1" x1="0" y1="470" x2="1440" y2="470" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#7c3aed" stop-opacity="0" />
+        <stop offset="35%" stop-color="#7c3aed" stop-opacity="0.24" />
+        <stop offset="70%" stop-color="#0ea5e9" stop-opacity="0.22" />
+        <stop offset="100%" stop-color="#ec4899" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="psWaveGrad2" x1="0" y1="510" x2="1440" y2="510" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0" />
+        <stop offset="45%" stop-color="#6366f1" stop-opacity="0.18" />
+        <stop offset="100%" stop-color="#7c3aed" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <div class="ps-grain-overlay"></div>
+</div>
+
+<div class="relative z-10 min-h-screen flex flex-col text-slate-900 dark:text-zinc-100 selection:bg-violet-500/20 selection:text-violet-900 dark:selection:bg-violet-600/30 dark:selection:text-violet-200">
   
   <!-- Header with PWA installation & navigation triggers -->
   <app-header
@@ -10,8 +53,8 @@
 
   <!-- Offline Status Warning Banner -->
   @if (!pwaService.isOnline()) {
-    <div class="w-full bg-amber-500/15 border-b border-amber-500/30 px-4 py-2.5 text-center text-xs text-amber-200 flex items-center justify-center gap-2">
-      <svg class="h-4 w-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <div class="w-full bg-amber-500/15 border-b border-amber-500/30 px-4 py-2.5 text-center text-xs text-amber-800 dark:text-amber-200 flex items-center justify-center gap-2 backdrop-blur-md">
+      <svg class="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <line x1="1" y1="1" x2="23" y2="23"/>
         <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/>
         <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/>
@@ -50,25 +93,25 @@
 
   <!-- Persistent Floating Mini-Player Bar (shown when playing library music while working on Separator) -->
   @if (libraryService.activeSong() && activeTab() === 'separator') {
-    <aside aria-label="Mini player" class="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-6 sm:w-[420px] z-40 bg-zinc-900/95 backdrop-blur-xl border border-zinc-700/80 rounded-2xl p-3 shadow-2xl shadow-black/80 flex items-center justify-between gap-3 animate-fade-in ring-1 ring-violet-500/20">
+    <aside aria-label="Mini player" class="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-6 sm:w-[420px] z-40 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-violet-200/80 dark:border-zinc-700/80 rounded-2xl p-3 shadow-2xl shadow-violet-950/15 dark:shadow-black/80 flex items-center justify-between gap-3 animate-fade-in ring-1 ring-violet-500/20">
       
       <!-- Song Info & Thumbnail -->
       <button type="button" class="flex items-center gap-3 overflow-hidden min-w-0 cursor-pointer text-left bg-transparent border-0 p-0" (click)="setTab('library')" title="Open Library Player">
-        <div class="h-10 w-10 rounded-xl bg-violet-600/20 border border-violet-500/30 flex items-center justify-center shrink-0 overflow-hidden">
+        <div class="h-10 w-10 rounded-xl bg-violet-100 dark:bg-violet-600/20 border border-violet-200 dark:border-violet-500/30 flex items-center justify-center shrink-0 overflow-hidden">
           @if (libraryService.activeSong()?.thumbnailUrl) {
             <img [src]="libraryService.activeSong()?.thumbnailUrl" class="h-full w-full object-cover" alt="Art" />
           } @else {
-            <img src="favicon.svg" class="h-5 w-5 opacity-80" alt="PureStem" />
+            <img src="favicon.svg" class="h-5 w-5 opacity-90" alt="PureStem" />
           }
         </div>
         <div class="overflow-hidden min-w-0">
           <div class="flex items-center gap-1.5">
-            <span class="h-1.5 w-1.5 rounded-full bg-violet-400 animate-ping"></span>
-            <span class="text-[10px] font-semibold text-violet-300 uppercase tracking-wider">
+            <span class="h-1.5 w-1.5 rounded-full bg-violet-600 dark:bg-violet-400 animate-ping"></span>
+            <span class="text-[10px] font-semibold text-violet-700 dark:text-violet-300 uppercase tracking-wider">
               {{ libraryService.activeSong()?.hasTrimmedGaps ? '⚡ Tight Vocal' : '🎤 Vocal' }}
             </span>
           </div>
-          <p class="text-xs font-semibold text-white truncate max-w-[140px] sm:max-w-[170px]">
+          <p class="text-xs font-semibold text-slate-900 dark:text-white truncate max-w-[140px] sm:max-w-[170px]">
             {{ libraryService.activeSong()?.title }}
           </p>
         </div>
@@ -80,7 +123,7 @@
         <button
           type="button"
           (click)="libraryService.playPreviousTrack()"
-          class="h-8 w-8 flex items-center justify-center text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
+          class="h-8 w-8 flex items-center justify-center text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
           title="Previous Track">
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
             <polygon points="19 20 9 12 19 4 19 20"/>
@@ -110,7 +153,7 @@
         <button
           type="button"
           (click)="libraryService.playNextTrack()"
-          class="h-8 w-8 flex items-center justify-center text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
+          class="h-8 w-8 flex items-center justify-center text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
           title="Next Track">
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
             <polygon points="5 4 15 12 5 20 5 4"/>
@@ -122,7 +165,7 @@
         <button
           type="button"
           (click)="setTab('library')"
-          class="h-8 w-8 flex items-center justify-center text-zinc-400 hover:text-violet-300 rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer ml-0.5"
+          class="h-8 w-8 flex items-center justify-center text-slate-500 dark:text-zinc-400 hover:text-violet-700 dark:hover:text-violet-300 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer ml-0.5"
           title="Open Full Player">
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="15 3 21 3 21 9"/>
@@ -134,7 +177,7 @@
         <button
           type="button"
           (click)="libraryService.closePlayer()"
-          class="h-8 w-8 flex items-center justify-center text-zinc-500 hover:text-red-400 rounded-lg hover:bg-red-500/10 transition-colors cursor-pointer"
+          class="h-8 w-8 flex items-center justify-center text-slate-400 dark:text-zinc-500 hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-red-500/10 transition-colors cursor-pointer"
           title="Stop & Close Player">
           <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"/>
@@ -163,4 +206,3 @@
   </app-how-it-works-modal>
 
 </div>
-

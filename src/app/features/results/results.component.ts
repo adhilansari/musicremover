@@ -14,33 +14,33 @@ import { AudioEngineService } from '../../services/audio-engine.service';
         
         <!-- Results Header -->
         <div class="text-center space-y-2">
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-semibold">
-            <svg class="h-3.5 w-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold shadow-sm dark:shadow-none">
+            <svg class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
             Separation Complete
           </span>
-          <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white">
+          <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
             Your Stems are Ready
           </h2>
-          <p class="text-xs sm:text-sm text-zinc-400">
-            Source: <strong class="text-zinc-200">{{ result.sourceFilename }}</strong> • 
-            Engine: <span class="text-violet-400 font-medium">{{ result.engine === 'local-ai' ? 'HTDemucs Transformer' : 'In-Browser DSP' }}</span>
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-zinc-400">
+            Source: <strong class="text-slate-900 dark:text-zinc-200">{{ result.sourceFilename }}</strong> • 
+            Engine: <span class="text-violet-600 dark:text-violet-400 font-semibold">{{ result.engine === 'local-ai' ? 'HTDemucs Transformer' : 'In-Browser DSP' }}</span>
           </p>
         </div>
 
         <!-- Download Success & Cleanup Notification -->
         @if (downloadSuccessNotice()) {
-          <div class="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-4 text-xs sm:text-sm text-emerald-300 flex items-center justify-between gap-3 animate-fade-in shadow-lg shadow-emerald-500/10">
+          <div class="rounded-2xl bg-emerald-50/90 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 p-4 text-xs sm:text-sm text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-3 animate-fade-in shadow-md shadow-emerald-900/5 dark:shadow-emerald-500/10">
             <div class="flex items-center gap-3">
-              <div class="h-9 w-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
+              <div class="h-9 w-9 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-200 dark:border-emerald-500/30">
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                   <polyline points="20 6 9 17 4 12"/>
                 </svg>
               </div>
               <div class="overflow-hidden">
-                <p class="font-semibold text-emerald-200 truncate">
-                  Downloaded: <span class="text-white font-mono">{{ downloadSuccessNotice() }}</span>
+                <p class="font-semibold text-emerald-900 dark:text-emerald-200 truncate">
+                  Downloaded: <span class="text-slate-900 dark:text-white font-mono">{{ downloadSuccessNotice() }}</span>
                 </p>
-                <p class="text-[11px] text-emerald-400/80">
+                <p class="text-[11px] text-emerald-700/90 dark:text-emerald-400/80">
                   ✓ Automatically saved to Device Library • Unwanted temporary server files removed.
                 </p>
               </div>
@@ -48,7 +48,7 @@ import { AudioEngineService } from '../../services/audio-engine.service';
             <button
               type="button"
               (click)="downloadSuccessNotice.set(null)"
-              class="p-1.5 text-emerald-400 hover:text-white rounded-lg hover:bg-emerald-500/20 transition-colors shrink-0"
+              class="p-1.5 text-emerald-600 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-white rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors shrink-0"
               aria-label="Dismiss notice">
               <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -59,22 +59,22 @@ import { AudioEngineService } from '../../services/audio-engine.service';
 
         <!-- Library Saved Notification Banner -->
         @if (librarySaveNotice()) {
-          <div class="rounded-2xl bg-violet-500/10 border border-violet-500/30 p-4 text-xs sm:text-sm text-violet-200 flex items-center justify-between gap-3 animate-fade-in shadow-lg shadow-violet-500/10">
+          <div class="rounded-2xl bg-violet-50/90 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/30 p-4 text-xs sm:text-sm text-violet-900 dark:text-violet-200 flex items-center justify-between gap-3 animate-fade-in shadow-md shadow-violet-900/5 dark:shadow-violet-500/10">
             <div class="flex items-center gap-3">
-              <div class="h-9 w-9 rounded-xl bg-violet-500/20 text-violet-300 flex items-center justify-center shrink-0 border border-violet-500/30">
+              <div class="h-9 w-9 rounded-xl bg-violet-100 dark:bg-violet-500/20 text-violet-600 dark:text-violet-300 flex items-center justify-center shrink-0 border border-violet-200 dark:border-violet-500/30">
                 <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                   <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
                 </svg>
               </div>
               <div>
-                <p class="font-semibold text-white">{{ librarySaveNotice() }}</p>
-                <p class="text-[11px] text-zinc-400">Accessible anytime offline in your device library, even with no internet connection.</p>
+                <p class="font-semibold text-slate-900 dark:text-white">{{ librarySaveNotice() }}</p>
+                <p class="text-[11px] text-slate-600 dark:text-zinc-400">Accessible anytime offline in your device library, even with no internet connection.</p>
               </div>
             </div>
             <button
               type="button"
               (click)="openLibrary.emit()"
-              class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-medium text-xs flex items-center gap-1.5 transition-colors shrink-0 shadow-md">
+              class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-medium text-xs flex items-center gap-1.5 transition-colors shrink-0 shadow-md shadow-violet-600/20">
               <span>Go to Library</span>
               <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
@@ -89,11 +89,11 @@ import { AudioEngineService } from '../../services/audio-engine.service';
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
           
           <!-- CARD 1: Vocals Stem -->
-          <div class="rounded-3xl bg-zinc-900/80 border border-violet-500/30 p-6 sm:p-7 shadow-xl backdrop-blur-xl space-y-5 relative overflow-hidden group">
+          <div class="rounded-3xl bg-white/90 dark:bg-zinc-900/80 border border-violet-200/90 dark:border-violet-500/30 p-6 sm:p-7 shadow-xl shadow-violet-950/5 dark:shadow-xl backdrop-blur-xl space-y-5 relative overflow-hidden group">
             
             <div class="flex items-start justify-between gap-4">
               <div class="flex items-center gap-3.5">
-                <div class="h-12 w-12 rounded-2xl bg-violet-600/20 text-violet-400 border border-violet-500/40 flex items-center justify-center shrink-0 shadow-lg shadow-violet-600/10">
+                <div class="h-12 w-12 rounded-2xl bg-violet-100 dark:bg-violet-600/20 text-violet-600 dark:text-violet-400 border border-violet-200 dark:border-violet-500/40 flex items-center justify-center shrink-0 shadow-sm dark:shadow-lg dark:shadow-violet-600/10">
                   <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
                     <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
@@ -102,19 +102,19 @@ import { AudioEngineService } from '../../services/audio-engine.service';
                 </div>
                 <div>
                   <div class="flex items-center gap-2">
-                    <h3 class="font-bold text-white text-base font-display">Isolated Vocals</h3>
-                    <span class="px-2 py-0.5 rounded-full bg-violet-500/20 text-[10px] font-semibold text-violet-300 uppercase">
+                    <h3 class="font-bold text-slate-900 dark:text-white text-base font-display">Isolated Vocals</h3>
+                    <span class="px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-500/20 text-[10px] font-semibold text-violet-700 dark:text-violet-300 uppercase">
                       {{ result.vocals.format }}
                     </span>
                   </div>
-                  <p class="text-xs text-zinc-400">Pure singing & spoken content</p>
+                  <p class="text-xs text-slate-500 dark:text-zinc-400">Pure singing & spoken content</p>
                 </div>
               </div>
 
               <!-- Mini Status Indicator -->
               @if (playerService.currentlyPlaying() === 'vocals') {
-                <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-500/20 text-violet-300 text-xs font-medium animate-pulse">
-                  <span class="h-1.5 w-1.5 rounded-full bg-violet-400"></span>
+                <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-100 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 text-xs font-medium animate-pulse">
+                  <span class="h-1.5 w-1.5 rounded-full bg-violet-600 dark:bg-violet-400"></span>
                   Playing
                 </span>
               }
@@ -122,13 +122,13 @@ import { AudioEngineService } from '../../services/audio-engine.service';
 
             <!-- Listening Mode Selector (Gap-Trimmed vs Original Timing) -->
             @if (result.vocalsTrimmed) {
-              <div class="flex items-center p-1 bg-zinc-950/80 rounded-xl border border-zinc-800 text-xs gap-1">
+              <div class="flex items-center p-1 bg-slate-100 dark:bg-zinc-950/80 rounded-xl border border-slate-200 dark:border-zinc-800 text-xs gap-1">
                 <button
                   type="button"
                   (click)="setVocalsMode('trimmed')"
                   class="flex-1 min-h-[38px] py-1.5 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                  [class]="vocalsPlaybackMode() === 'trimmed' ? 'bg-violet-600 text-white shadow-sm font-semibold' : 'text-zinc-400 hover:text-zinc-200'">
-                  <svg class="h-3.5 w-3.5 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                  [class]="vocalsPlaybackMode() === 'trimmed' ? 'bg-violet-600 text-white shadow-sm font-semibold' : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'">
+                  <svg class="h-3.5 w-3.5 shrink-0" [class]="vocalsPlaybackMode() === 'trimmed' ? 'text-amber-300' : 'text-amber-500 dark:text-amber-300'" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
                   </svg>
                   <span class="sm:hidden">⚡ Continuous</span>
@@ -138,8 +138,8 @@ import { AudioEngineService } from '../../services/audio-engine.service';
                   type="button"
                   (click)="setVocalsMode('original')"
                   class="flex-1 min-h-[38px] py-1.5 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                  [class]="vocalsPlaybackMode() === 'original' ? 'bg-zinc-800 text-white shadow-sm font-semibold' : 'text-zinc-400 hover:text-zinc-200'">
-                  <svg class="h-3.5 w-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  [class]="vocalsPlaybackMode() === 'original' ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-sm font-semibold border border-slate-200/80 dark:border-transparent' : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'">
+                  <svg class="h-3.5 w-3.5 text-slate-500 dark:text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
                   </svg>
                   <span class="sm:hidden">⏱️ Original</span>
@@ -150,8 +150,8 @@ import { AudioEngineService } from '../../services/audio-engine.service';
 
             <!-- Gap Trimming Smart Notice -->
             @if (result.hasTrimmedGaps && vocalsPlaybackMode() === 'trimmed') {
-              <div class="rounded-xl bg-amber-500/10 border border-amber-500/20 px-3.5 py-2 flex items-center gap-2 text-xs text-amber-300/90">
-                <svg class="h-4 w-4 shrink-0 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <div class="rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 px-3.5 py-2 flex items-center gap-2 text-xs text-amber-800 dark:text-amber-300/90">
+                <svg class="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>
                 </svg>
                 <span>
@@ -161,7 +161,7 @@ import { AudioEngineService } from '../../services/audio-engine.service';
             }
 
             <!-- Interactive Player Controls -->
-            <div class="space-y-3 bg-zinc-950/60 p-4 rounded-2xl border border-zinc-800/80">
+            <div class="space-y-3 bg-slate-50/90 dark:bg-zinc-950/60 p-4 rounded-2xl border border-slate-200/90 dark:border-zinc-800/80">
               
               <!-- Play / Pause & Time Bar -->
               <div class="flex items-center gap-3">
@@ -193,7 +193,7 @@ import { AudioEngineService } from '../../services/audio-engine.service';
                     class="w-full"
                     aria-label="Vocals track seek bar" />
                   
-                  <div class="flex justify-between text-[11px] font-mono text-zinc-400 px-0.5">
+                  <div class="flex justify-between text-[11px] font-mono text-slate-500 dark:text-zinc-400 px-0.5">
                     <span>{{ validator.formatDuration(playerService.vocalsCurrentTime()) }}</span>
                     <span>{{ validator.formatDuration(playerService.vocalsDuration() || activeVocalsTrack()?.duration || result.duration) }}</span>
                   </div>
@@ -201,25 +201,25 @@ import { AudioEngineService } from '../../services/audio-engine.service';
               </div>
 
               <!-- Native Volume Controls -->
-              <div class="flex items-center gap-2 pt-2 border-t border-zinc-800/60 text-zinc-400 text-xs">
+              <div class="flex items-center gap-2 pt-2 border-t border-slate-200 dark:border-zinc-800/60 text-slate-500 dark:text-zinc-400 text-xs">
                 <!-- Mute toggle -->
                 <button
                   type="button"
                   (click)="toggleMute('vocals')"
-                  class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                  class="p-1.5 rounded-lg hover:bg-slate-200/80 dark:hover:bg-zinc-800 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
                   [attr.aria-label]="playerService.vocalsVolume() === 0 ? 'Unmute Vocals' : 'Mute Vocals'">
                   @if (playerService.vocalsVolume() === 0) {
-                    <svg class="h-4 w-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg class="h-4 w-4 text-red-500 dark:text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                       <line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
                     </svg>
                   } @else if (playerService.vocalsVolume() <= 0.45) {
-                    <svg class="h-4 w-4 text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg class="h-4 w-4 text-slate-600 dark:text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                       <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
                     </svg>
                   } @else {
-                    <svg class="h-4 w-4 text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg class="h-4 w-4 text-violet-600 dark:text-violet-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                       <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
                     </svg>
@@ -230,7 +230,7 @@ import { AudioEngineService } from '../../services/audio-engine.service';
                 <button
                   type="button"
                   (click)="volumeDown('vocals')"
-                  class="h-7 w-7 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer"
+                  class="h-7 w-7 rounded-lg bg-white dark:bg-zinc-800/90 hover:bg-slate-100 dark:hover:bg-zinc-700 border border-slate-200 dark:border-transparent text-slate-700 dark:text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer shadow-xs dark:shadow-none"
                   title="Volume Down">
                   -
                 </button>
@@ -249,12 +249,12 @@ import { AudioEngineService } from '../../services/audio-engine.service';
                 <button
                   type="button"
                   (click)="volumeUp('vocals')"
-                  class="h-7 w-7 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer"
+                  class="h-7 w-7 rounded-lg bg-white dark:bg-zinc-800/90 hover:bg-slate-100 dark:hover:bg-zinc-700 border border-slate-200 dark:border-transparent text-slate-700 dark:text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer shadow-xs dark:shadow-none"
                   title="Volume Up">
                   +
                 </button>
 
-                <span class="text-[11px] font-mono text-zinc-300 min-w-8">
+                <span class="text-[11px] font-mono text-slate-600 dark:text-zinc-300 min-w-8">
                   {{ Math.round(playerService.vocalsVolume() * 100) }}%
                 </span>
               </div>
@@ -266,7 +266,7 @@ import { AudioEngineService } from '../../services/audio-engine.service';
               <button
                 type="button"
                 (click)="downloadActiveVocals()"
-                class="w-full py-3 px-4 rounded-xl bg-violet-600/80 hover:bg-violet-600 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border border-violet-500/50 shadow-md">
+                class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border border-violet-500/40 shadow-md shadow-violet-600/20 cursor-pointer">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                   <polyline points="7 10 12 15 17 10" />
@@ -281,7 +281,7 @@ import { AudioEngineService } from '../../services/audio-engine.service';
                 <button
                   type="button"
                   (click)="downloadAlternateVocals()"
-                  class="w-full py-2 px-3 rounded-lg text-zinc-400 hover:text-zinc-200 text-xs flex items-center justify-center gap-1.5 transition-colors">
+                  class="w-full py-2 px-3 rounded-lg text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 hover:bg-slate-100/80 dark:hover:bg-zinc-800/40 text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
                   <span>
                     Also download {{ (vocalsPlaybackMode() === 'trimmed') ? 'Original Timing track' : 'Gap-Trimmed Continuous track' }}
                   </span>
@@ -292,42 +292,42 @@ import { AudioEngineService } from '../../services/audio-engine.service';
           </div>
 
           <!-- CARD 2: Instrumental Stem -->
-          <div class="rounded-3xl bg-zinc-900/80 border border-indigo-500/30 p-6 sm:p-7 shadow-xl backdrop-blur-xl space-y-6 relative overflow-hidden group">
+          <div class="rounded-3xl bg-white/90 dark:bg-zinc-900/80 border border-sky-200/90 dark:border-indigo-500/30 p-6 sm:p-7 shadow-xl shadow-sky-950/5 dark:shadow-xl backdrop-blur-xl space-y-6 relative overflow-hidden group">
             
             <div class="flex items-start justify-between gap-4">
               <div class="flex items-center gap-3.5">
-                <div class="h-12 w-12 rounded-2xl bg-zinc-900 border border-indigo-500/40 flex items-center justify-center p-2 shrink-0 shadow-lg shadow-indigo-600/10">
+                <div class="h-12 w-12 rounded-2xl bg-sky-50 dark:bg-zinc-900 border border-sky-200 dark:border-indigo-500/40 flex items-center justify-center p-2 shrink-0 shadow-sm dark:shadow-lg dark:shadow-indigo-600/10">
                   <img src="favicon.svg" alt="PureStem" class="h-full w-full object-contain" />
                 </div>
                 <div>
                   <div class="flex items-center gap-2">
-                    <h3 class="font-bold text-white text-base font-display">Instrumental</h3>
-                    <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-[10px] font-semibold text-indigo-300 uppercase">
+                    <h3 class="font-bold text-slate-900 dark:text-white text-base font-display">Instrumental</h3>
+                    <span class="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-indigo-500/20 text-[10px] font-semibold text-sky-700 dark:text-indigo-300 uppercase">
                       {{ result.instrumental.format }}
                     </span>
                   </div>
-                  <p class="text-xs text-zinc-400">Accompaniment without vocals</p>
+                  <p class="text-xs text-slate-500 dark:text-zinc-400">Accompaniment without vocals</p>
                 </div>
               </div>
 
               <!-- Mini Status Indicator -->
               @if (playerService.currentlyPlaying() === 'instrumental') {
-                <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-medium animate-pulse">
-                  <span class="h-1.5 w-1.5 rounded-full bg-indigo-400"></span>
+                <span class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-100 dark:bg-indigo-500/20 text-sky-700 dark:text-indigo-300 text-xs font-medium animate-pulse">
+                  <span class="h-1.5 w-1.5 rounded-full bg-sky-600 dark:bg-indigo-400"></span>
                   Playing
                 </span>
               }
             </div>
 
             <!-- Interactive Player Controls -->
-            <div class="space-y-3 bg-zinc-950/60 p-4 rounded-2xl border border-zinc-800/80">
+            <div class="space-y-3 bg-slate-50/90 dark:bg-zinc-950/60 p-4 rounded-2xl border border-slate-200/90 dark:border-zinc-800/80">
               
               <!-- Play / Pause & Time Bar -->
               <div class="flex items-center gap-3">
                 <button
                   type="button"
                   (click)="playerService.togglePlay('instrumental')"
-                  class="h-11 w-11 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center shrink-0 transition-transform active:scale-95 shadow-md shadow-indigo-600/20"
+                  class="h-11 w-11 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center shrink-0 transition-transform active:scale-95 shadow-md shadow-indigo-600/20 cursor-pointer"
                   [attr.aria-label]="playerService.currentlyPlaying() === 'instrumental' ? 'Pause Instrumental' : 'Play Instrumental'">
                   @if (playerService.currentlyPlaying() === 'instrumental') {
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
@@ -352,7 +352,7 @@ import { AudioEngineService } from '../../services/audio-engine.service';
                     class="w-full"
                     aria-label="Instrumental track seek bar" />
                   
-                  <div class="flex justify-between text-[11px] font-mono text-zinc-400 px-0.5">
+                  <div class="flex justify-between text-[11px] font-mono text-slate-500 dark:text-zinc-400 px-0.5">
                     <span>{{ validator.formatDuration(playerService.instrumentalCurrentTime()) }}</span>
                     <span>{{ validator.formatDuration(playerService.instrumentalDuration() || result.duration) }}</span>
                   </div>
@@ -360,25 +360,25 @@ import { AudioEngineService } from '../../services/audio-engine.service';
               </div>
 
               <!-- Native Volume Controls -->
-              <div class="flex items-center gap-2 pt-2 border-t border-zinc-800/60 text-zinc-400 text-xs">
+              <div class="flex items-center gap-2 pt-2 border-t border-slate-200 dark:border-zinc-800/60 text-slate-500 dark:text-zinc-400 text-xs">
                 <!-- Mute toggle -->
                 <button
                   type="button"
                   (click)="toggleMute('instrumental')"
-                  class="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                  class="p-1.5 rounded-lg hover:bg-slate-200/80 dark:hover:bg-zinc-800 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
                   [attr.aria-label]="playerService.instrumentalVolume() === 0 ? 'Unmute Instrumental' : 'Mute Instrumental'">
                   @if (playerService.instrumentalVolume() === 0) {
-                    <svg class="h-4 w-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg class="h-4 w-4 text-red-500 dark:text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                       <line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
                     </svg>
                   } @else if (playerService.instrumentalVolume() <= 0.45) {
-                    <svg class="h-4 w-4 text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg class="h-4 w-4 text-slate-600 dark:text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                       <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
                     </svg>
                   } @else {
-                    <svg class="h-4 w-4 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg class="h-4 w-4 text-indigo-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                       <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
                     </svg>
@@ -389,7 +389,7 @@ import { AudioEngineService } from '../../services/audio-engine.service';
                 <button
                   type="button"
                   (click)="volumeDown('instrumental')"
-                  class="h-7 w-7 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer"
+                  class="h-7 w-7 rounded-lg bg-white dark:bg-zinc-800/90 hover:bg-slate-100 dark:hover:bg-zinc-700 border border-slate-200 dark:border-transparent text-slate-700 dark:text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer shadow-xs dark:shadow-none"
                   title="Volume Down">
                   -
                 </button>
@@ -408,12 +408,12 @@ import { AudioEngineService } from '../../services/audio-engine.service';
                 <button
                   type="button"
                   (click)="volumeUp('instrumental')"
-                  class="h-7 w-7 rounded-lg bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer"
+                  class="h-7 w-7 rounded-lg bg-white dark:bg-zinc-800/90 hover:bg-slate-100 dark:hover:bg-zinc-700 border border-slate-200 dark:border-transparent text-slate-700 dark:text-zinc-200 font-bold flex items-center justify-center transition-colors text-xs active:scale-95 cursor-pointer shadow-xs dark:shadow-none"
                   title="Volume Up">
                   +
                 </button>
 
-                <span class="text-[11px] font-mono text-zinc-300 min-w-8">
+                <span class="text-[11px] font-mono text-slate-600 dark:text-zinc-300 min-w-8">
                   {{ Math.round(playerService.instrumentalVolume() * 100) }}%
                 </span>
               </div>
@@ -424,8 +424,8 @@ import { AudioEngineService } from '../../services/audio-engine.service';
             <button
               type="button"
               (click)="downloadInstrumental()"
-              class="w-full py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border border-zinc-700 hover:border-indigo-500/50 cursor-pointer">
-              <svg class="h-4 w-4 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              class="w-full py-3 px-4 rounded-xl bg-slate-900 dark:bg-zinc-800 hover:bg-slate-800 dark:hover:bg-zinc-700 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all border border-slate-800 dark:border-zinc-700 hover:border-indigo-500/50 shadow-sm cursor-pointer">
+              <svg class="h-4 w-4 text-sky-400 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
@@ -438,7 +438,7 @@ import { AudioEngineService } from '../../services/audio-engine.service';
         </div>
 
         <!-- Master Actions Bar -->
-        <div class="rounded-3xl bg-zinc-900/60 border border-zinc-800/80 p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="rounded-3xl bg-white/85 dark:bg-zinc-900/60 border border-slate-200/90 dark:border-zinc-800/80 p-5 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-4 shadow-lg shadow-slate-900/5 dark:shadow-none backdrop-blur-xl">
           
           <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
             <!-- Download Both as ZIP Button -->
@@ -458,9 +458,9 @@ import { AudioEngineService } from '../../services/audio-engine.service';
             <button
               type="button"
               (click)="downloadOriginalAudio()"
-              class="flex-1 sm:flex-initial py-3.5 px-5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-amber-500/30 hover:border-amber-500/60 text-amber-200 hover:text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer shadow-md"
+              class="flex-1 sm:flex-initial py-3.5 px-5 rounded-xl bg-amber-50 dark:bg-zinc-800 hover:bg-amber-100 dark:hover:bg-zinc-700 border border-amber-200 dark:border-amber-500/30 hover:border-amber-300 dark:hover:border-amber-500/60 text-amber-800 dark:text-amber-200 dark:hover:text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer shadow-sm dark:shadow-md"
               title="Download original audio file as uploaded or extracted without any AI editing">
-              <svg class="h-4 w-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg class="h-4 w-4 text-amber-600 dark:text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
@@ -474,12 +474,12 @@ import { AudioEngineService } from '../../services/audio-engine.service';
                 type="button"
                 (click)="saveToDeviceLibrary()"
                 [disabled]="isSavingToLibrary()"
-                class="flex-1 sm:flex-initial py-3.5 px-5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 hover:border-violet-500/50 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-95">
+                class="flex-1 sm:flex-initial py-3.5 px-5 rounded-xl bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 border border-slate-200 dark:border-zinc-700 hover:border-violet-300 dark:hover:border-violet-500/50 text-slate-800 dark:text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all active:scale-95 shadow-xs dark:shadow-none cursor-pointer">
                 @if (isSavingToLibrary()) {
-                  <svg class="animate-spin h-4 w-4 text-violet-400" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                  <svg class="animate-spin h-4 w-4 text-violet-600 dark:text-violet-400" viewBox="0 0 24 24" fill="none"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
                   <span>Saving to Device...</span>
                 } @else {
-                  <svg class="h-4 w-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <svg class="h-4 w-4 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
                     <polyline points="17 21 17 13 7 13 7 21"/>
                     <polyline points="7 3 7 8 15 8"/>
@@ -489,16 +489,16 @@ import { AudioEngineService } from '../../services/audio-engine.service';
               </button>
             } @else {
               <div class="flex items-center gap-2">
-                <span class="inline-flex items-center gap-1.5 py-3 px-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
-                  <svg class="h-4 w-4 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                <span class="inline-flex items-center gap-1.5 py-3 px-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
+                  <svg class="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
                   Saved in Library
                 </span>
                 <button
                   type="button"
                   (click)="openLibrary.emit()"
-                  class="py-3 px-3.5 rounded-xl bg-violet-600/30 hover:bg-violet-600/50 border border-violet-500/40 text-violet-200 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                  class="py-3 px-3.5 rounded-xl bg-violet-100 dark:bg-violet-600/30 hover:bg-violet-200 dark:hover:bg-violet-600/50 border border-violet-200 dark:border-violet-500/40 text-violet-700 dark:text-violet-200 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer">
                   <span>Open</span>
-                  <svg class="h-3.5 w-3.5 text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                  <svg class="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
                 </button>
               </div>
             }
@@ -509,8 +509,8 @@ import { AudioEngineService } from '../../services/audio-engine.service';
             <button
               type="button"
               (click)="clearSession()"
-              class="w-full sm:w-auto py-3.5 px-5 rounded-xl border border-red-500/30 hover:bg-red-500/10 text-red-300 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2">
-              <svg class="h-4 w-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              class="w-full sm:w-auto py-3.5 px-5 rounded-xl border border-red-200 dark:border-red-500/30 bg-red-50/70 dark:bg-transparent hover:bg-red-100 dark:hover:bg-red-500/10 text-red-700 dark:text-red-300 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer">
+              <svg class="h-4 w-4 text-red-600 dark:text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M3 6h18"/>
                 <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
                 <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
