@@ -99,6 +99,17 @@ npm run package:desktop:fast
 
 Outputs `dist/PureStem-Portable/PureStem.exe` and `dist/PureStem-Portable-win64.zip`. Double-click `Create Desktop Shortcut.bat` inside the extracted folder to pin PureStem to your Windows Desktop with its app icon.
 
+#### Automated GitHub Release Upload (No `gh` CLI Required)
+
+Use [`scripts/release_desktop.py`](scripts/release_desktop.py) with `GITHUB_TOKEN` (set in PowerShell or in a git-ignored `.env.release` file):
+
+```powershell
+$env:GITHUB_TOKEN = "<your-github-token>"
+python scripts/release_desktop.py --tag v1.0.0 --make-public
+# Future updates (rebuilds bundle + publishes new release):
+python scripts/release_desktop.py --tag v1.0.1 --fast-build
+```
+
 ### Manual Setup (Two Terminals)
 
 ```bash

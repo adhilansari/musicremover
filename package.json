@@ -8,6 +8,7 @@
     "dev:no-open": "python scripts/start_local.py --no-open",
     "package:desktop": "python scripts/build_desktop_bundle.py",
     "package:desktop:fast": "python scripts/build_desktop_bundle.py --reuse-runtime",
+    "release:desktop": "python scripts/release_desktop.py",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
