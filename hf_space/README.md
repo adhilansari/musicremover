@@ -10,7 +10,7 @@ pinned: false
 
 # PureStem AI Vocal Isolation API
 
-This Space hosts the HTDemucs AI backend for the **PureStem** instrument-free audio player & vocal isolator ([purestem.vercel.app](https://purestem.vercel.app/)).
+This Space hosts the HTDemucs AI backend for the **PureStem** instrument-free audio player & vocal isolator ([purestem.infivva.com](https://purestem.infivva.com/)).
 
 - **Health Check**: `/api/health`
 - **API Docs (Swagger)**: `/docs`

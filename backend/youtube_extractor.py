@@ -153,12 +153,30 @@ def _has_valid_cookie_lines(text: str) -> bool:
     return False
 
 
+def _get_cookie_search_dirs(base_dir: Optional[Path] = None) -> List[Path]:
+    """Returns directories to check for user-supplied cookie files."""
+    dirs: List[Path] = []
+    data_dir_env = (os.environ.get("PURESTEM_DATA_DIR") or "").strip()
+    if data_dir_env:
+        dirs.append(Path(data_dir_env))
+    base = base_dir or Path(__file__).resolve().parent
+    dirs.extend([base, base.parent, Path.cwd()])
+    # Deduplicate while preserving order
+    seen: set[str] = set()
+    unique: List[Path] = []
+    for d in dirs:
+        key = str(d)
+        if key not in seen:
+            seen.add(key)
+            unique.append(d)
+    return unique
+
+
 def resolve_cookie_file(job_dir: Path, base_dir: Optional[Path] = None) -> Optional[str]:
     """
     Resolves YouTube cookies from environment variables, secret mounts, or local files.
     Copies to a writable job_dir file so yt-dlp never fails with Errno 30 on read-only mounts.
     """
-    base = base_dir or Path(__file__).resolve().parent
     cookies_env = os.environ.get("YOUTUBE_COOKIES") or os.environ.get("COOKIES_TXT")
 
     if cookies_env and cookies_env.strip():
@@ -174,11 +192,12 @@ def resolve_cookie_file(job_dir: Path, base_dir: Optional[Path] = None) -> Optio
         Path("/etc/secrets/www.youtube.com_cookies.txt"),
         Path("/etc/secrets/cookies.txt"),
         Path("/etc/secrets/yt_cookies.txt"),
-        base / "www.youtube.com_cookies.txt",
-        Path.cwd() / "www.youtube.com_cookies.txt",
-        base / "cookies.txt",
-        Path.cwd() / "cookies.txt",
     ]
+    for d in _get_cookie_search_dirs(base_dir):
+        candidate_paths.extend([
+            d / "www.youtube.com_cookies.txt",
+            d / "cookies.txt",
+        ])
     secrets_dir = Path("/etc/secrets")
     if secrets_dir.is_dir():
         candidate_paths.extend(list(secrets_dir.glob("*cookie*.txt")))
@@ -209,8 +228,8 @@ def resolve_cookies_browser(base_dir: Optional[Path] = None) -> Optional[Tuple[s
     """
     browser = (os.environ.get("YOUTUBE_COOKIES_BROWSER") or "").strip()
     if not browser:
-        base = base_dir or Path(__file__).resolve().parent
-        for cfg in (base / "cookies_browser.txt", Path.cwd() / "cookies_browser.txt"):
+        for d in _get_cookie_search_dirs(base_dir):
+            cfg = d / "cookies_browser.txt"
             if cfg.exists() and cfg.is_file():
                 try:
                     for line in cfg.read_text(encoding="utf-8", errors="ignore").splitlines():
@@ -238,17 +257,17 @@ def get_youtube_diagnostics(base_dir: Optional[Path] = None) -> Dict[str, Any]:
         (os.environ.get("YOUTUBE_PROXY") or os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY") or "").strip()
     )
 
-    base = base_dir or Path(__file__).resolve().parent
     env_cookies = (os.environ.get("YOUTUBE_COOKIES") or os.environ.get("COOKIES_TXT") or "").strip()
     cookies_configured = bool(env_cookies and _has_valid_cookie_lines(_normalize_cookie_text(env_cookies)))
     if not cookies_configured:
-        for path in (
+        candidate_diag_paths = [
             Path("/etc/secrets/www.youtube.com_cookies.txt"),
             Path("/etc/secrets/cookies.txt"),
             Path("/etc/secrets/yt_cookies.txt"),
-            base / "www.youtube.com_cookies.txt",
-            Path.cwd() / "www.youtube.com_cookies.txt",
-        ):
+        ]
+        for d in _get_cookie_search_dirs(base_dir):
+            candidate_diag_paths.append(d / "www.youtube.com_cookies.txt")
+        for path in candidate_diag_paths:
             if path.exists() and path.is_file():
                 cookies_configured = True
                 break

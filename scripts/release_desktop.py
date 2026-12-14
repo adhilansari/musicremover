@@ -40,6 +40,7 @@ from typing import Any, Optional
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_REPO = "adhilansari/musicremover"
+DEFAULT_INSTALLER = ROOT_DIR / "dist" / "PureStem-Setup-win64.exe"
 DEFAULT_ZIP = ROOT_DIR / "dist" / "PureStem-Portable-win64.zip"
 API_BASE = "https://api.github.com"
 
@@ -126,28 +127,41 @@ def compute_sha256(file_path: Path) -> str:
     return h.hexdigest()
 
 
-def build_release_notes(tag: str, zip_path: Path, sha256: str, custom_notes: Optional[str]) -> str:
-    size_mb = zip_path.stat().st_size / (1024 * 1024)
+def build_release_notes(tag: str, asset_path: Path, sha256: str, custom_notes: Optional[str]) -> str:
+    size_mb = asset_path.stat().st_size / (1024 * 1024)
+    is_exe = asset_path.suffix.lower() == ".exe"
     lines = [
         f"## PureStem Desktop `{tag}` — Instrument-Free Voice Player (Windows x64)",
         "",
         "Listen to any song or YouTube track completely free of background instruments — 100% locally on Windows.",
         "",
         "### What's Inside",
-        "- **One-Click `PureStem.exe`** with embedded PureStem desktop icon & **Create Desktop Shortcut.bat**",
+        "- **One-Click Windows Setup (`PureStem-Setup-win64.exe`)** with Desktop & Start Menu shortcuts and clean Uninstaller",
+        "- **Native Desktop Window (WebView2)** — zero black terminal windows, auto-stops local AI engine when closed",
         "- **Meta HTDemucs AI** isolated vocals + **Breath-Flow Vocal Mode** (smooth 0.8s pauses)",
-        "- **Studio Light Theme** default with Dark Mode toggle & offline Device Library",
+        "- **Studio Light Theme** default with Dark Mode toggle & persistent Offline Device Library",
         "- Embedded Python 3.11, PyTorch, pre-cached HTDemucs weights, FFmpeg, Deno & latest `yt-dlp`",
         "",
         "### Quick Start (Windows 10 / 11 — 64-bit)",
-        f"1. Download **`{zip_path.name}`** (`{size_mb:.1f} MB`)",
-        "2. Extract the entire ZIP folder anywhere (Desktop, Documents, etc.)",
-        "3. Double-click **`PureStem.exe`** *(or run **`Create Desktop Shortcut.bat`** first)*",
-        "",
-        "> **macOS / Linux / Mobile users:** Install PureStem directly from your browser at [purestem.vercel.app](https://purestem.vercel.app/).",
-        "",
-        f"**SHA-256 (`{zip_path.name}`):** `{sha256}`",
     ]
+    if is_exe:
+        lines.extend([
+            f"1. Download **`{asset_path.name}`** (`{size_mb:.1f} MB`)",
+            "2. Double-click **`PureStem-Setup-win64.exe`** and follow the 1-click setup wizard",
+            "3. Launch **PureStem** from your Desktop or Start Menu",
+        ])
+    else:
+        lines.extend([
+            f"1. Download **`{asset_path.name}`** (`{size_mb:.1f} MB`)",
+            "2. Extract the entire ZIP folder anywhere",
+            "3. Double-click **`PureStem.exe`**",
+        ])
+    lines.extend([
+        "",
+        "> **macOS / Linux / Mobile users:** Install PureStem directly from your browser at [purestem.infivva.com](https://purestem.infivva.com/).",
+        "",
+        f"**SHA-256 (`{asset_path.name}`):** `{sha256}`",
+    ])
     if custom_notes:
         lines.extend(["", "### Release Highlights", custom_notes.strip()])
     return "\n".join(lines)
@@ -162,13 +176,14 @@ def stream_upload_asset(upload_url_template: str, zip_path: Path, token: str) ->
     total_bytes = zip_path.stat().st_size
     chunk_size = 1024 * 1024  # 1 MB streaming chunks
 
+    content_type = "application/vnd.microsoft.portable-executable" if zip_path.suffix.lower() == ".exe" else "application/zip"
     conn = http.client.HTTPSConnection(parsed.netloc, timeout=600)
     conn.putrequest("POST", full_path)
     conn.putheader("Authorization", f"Bearer {token}")
     conn.putheader("Accept", "application/vnd.github+json")
     conn.putheader("X-GitHub-Api-Version", "2022-11-28")
     conn.putheader("User-Agent", "PureStem-Release-Publisher")
-    conn.putheader("Content-Type", "application/zip")
+    conn.putheader("Content-Type", content_type)
     conn.putheader("Content-Length", str(total_bytes))
     conn.endheaders()
 
@@ -204,10 +219,10 @@ def stream_upload_asset(upload_url_template: str, zip_path: Path, token: str) ->
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Create/update a PureStem GitHub Release and upload PureStem-Portable-win64.zip.")
+    parser = argparse.ArgumentParser(description="Create/update a PureStem GitHub Release and upload PureStem-Setup-win64.exe.")
     parser.add_argument("--tag", required=True, help="Release tag name (e.g. v1.0.0, v1.0.1)")
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"GitHub owner/repo (default: {DEFAULT_REPO})")
-    parser.add_argument("--zip", dest="zip_path", default=str(DEFAULT_ZIP), help="Path to zip asset to upload")
+    parser.add_argument("--asset", "--zip", dest="zip_path", default=str(DEFAULT_INSTALLER), help="Path to installer .exe or .zip asset to upload")
     parser.add_argument("--title", help="Custom release title (defaults to PureStem Desktop <tag> (Windows x64))")
     parser.add_argument("--notes", help="Extra release highlights markdown")
     parser.add_argument("--token", help="GitHub Personal Access Token (prefer GITHUB_TOKEN env or .env.release)")
@@ -229,8 +244,10 @@ def main() -> int:
         subprocess.run(cmd, cwd=str(ROOT_DIR), check=True)
 
     zip_path = Path(args.zip_path).resolve()
+    if not zip_path.is_file() and zip_path == DEFAULT_INSTALLER and DEFAULT_ZIP.is_file():
+        zip_path = DEFAULT_ZIP
     if not zip_path.is_file():
-        print(f"Zip file not found: {zip_path}", file=sys.stderr)
+        print(f"Release asset not found: {zip_path}", file=sys.stderr)
         print("Build it first with: npm run package:desktop:fast", file=sys.stderr)
         return 1
 

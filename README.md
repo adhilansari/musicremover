@@ -3,7 +3,7 @@
 > **Love the Song. Silence Every Instrument.**  
 > Listen to any song or YouTube track completely free of background instruments — keeping only crisp, uninterrupted human vocals. Privacy-first Progressive Web App + Portable Windows Desktop App.
 
-[![Live Demo](https://img.shields.io/badge/Live%20App-purestem.vercel.app-7928CA?style=for-the-badge&logo=vercel&logoColor=white)](https://purestem.vercel.app/)
+[![Live Demo](https://img.shields.io/badge/Live%20App-purestem.infivva.com-7928CA?style=for-the-badge&logo=vercel&logoColor=white)](https://purestem.infivva.com/)
 [![Backend API](https://img.shields.io/badge/AI%20Engine-Hugging%20Face%20Spaces-FFD21E?style=for-the-badge&logo=huggingface&logoColor=black)](https://adhilansari-purestem-api.hf.space/api/health)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 
@@ -13,14 +13,14 @@
 
 | Service | URL |
 |---|---|
-| **Frontend Web App (Vercel)** | [https://purestem.vercel.app/](https://purestem.vercel.app/) |
+| **Frontend Web App** | [https://purestem.infivva.com/](https://purestem.infivva.com/) |
 | **Primary AI Backend (HF Spaces)** | [https://adhilansari-purestem-api.hf.space/](https://adhilansari-purestem-api.hf.space/) |
 | **Backend Health Check** | [https://adhilansari-purestem-api.hf.space/api/health](https://adhilansari-purestem-api.hf.space/api/health) |
 | **Interactive Swagger API Docs** | [https://adhilansari-purestem-api.hf.space/docs](https://adhilansari-purestem-api.hf.space/docs) |
 | **Windows Portable App Releases** | [https://github.com/adhilansari/musicremover/releases](https://github.com/adhilansari/musicremover/releases) |
 
 > [!NOTE]
-> The **Download Windows App (.ZIP)** button in the frontend uses `desktopReleaseUrl` in [`src/environments/environment.prod.ts`](src/environments/environment.prod.ts) (or serves `/api/desktop/download` directly when running locally). If `adhilansari/musicremover` is **private**, public release downloads return `404 Not Found` — either make the repository public and attach `dist/PureStem-Portable-win64.zip` to a Release, or point `desktopReleaseUrl` to a separate public releases repo.
+> The **Download Windows Installer (.EXE)** button in the frontend uses `desktopReleaseUrl` in [`src/environments/environment.prod.ts`](src/environments/environment.prod.ts) (or serves `/api/desktop/download` directly when running locally). If `adhilansari/musicremover` is **private**, public release downloads return `404 Not Found` — either make the repository public and attach `dist/PureStem-Setup-win64.exe` to a Release, or point `desktopReleaseUrl` to a separate public releases repo.
 
 ---
 
@@ -40,8 +40,8 @@
   - Export Lossless 16-bit PCM WAV or 320kbps MP3, download **Vocal Tracks (.ZIP)** generated on-device via JSZip, or fetch the unedited original audio on-demand.
 - **Light-First Studio Aesthetic + Dark Mode**:
   - Clean pastel light theme by default (`#f8f7fc` backdrop with subtle dot-grid, ambient orbs, acoustic SVG waves, and grain texture) with an instant Light/Dark header toggle.
-- **Portable Windows App (`PureStem.exe`) & Installable PWA**:
-  - Standalone Windows 10/11 (64-bit) portable bundle with embedded app icon (`PureStem.ico`), embedded Python 3.11, PyTorch, Demucs, pre-cached HTDemucs weights, FFmpeg, Deno, and `yt-dlp`.
+- **Installable Windows Desktop App (`PureStem-Setup-win64.exe`) & Installable PWA**:
+  - Standalone Windows 10/11 (64-bit) 1-click installer & native WebView2 desktop window (`PureStem.exe`) with zero terminal window, automatic backend shutdown on exit, Desktop & Start Menu shortcuts, embedded Python 3.11, PyTorch, Demucs, pre-cached HTDemucs weights, FFmpeg, Deno, and `yt-dlp`.
   - macOS, Linux, iOS, and Android users can install PureStem directly as a cross-platform PWA from their browser.
 
 ---
@@ -85,9 +85,9 @@ python scripts/start_local.py
 # or double-click start-local.bat
 ```
 
-### Build the Portable Windows Desktop App (`PureStem.exe` + `.zip`)
+### Build the Windows Desktop App & Installer (`PureStem-Setup-win64.exe`)
 
-Package the compiled Angular desktop UI, backend, embedded Python, PyTorch + HTDemucs model weights, FFmpeg, Deno, and native icon-embedded `PureStem.exe`:
+Package the compiled Angular desktop UI, backend, embedded Python, PyTorch + HTDemucs model weights, FFmpeg, Deno, native WebView2 GUI `PureStem.exe`, and Inno Setup installer:
 
 ```bash
 # Full clean build from scratch
@@ -97,7 +97,7 @@ npm run package:desktop
 npm run package:desktop:fast
 ```
 
-Outputs `dist/PureStem-Portable/PureStem.exe` and `dist/PureStem-Portable-win64.zip`. Double-click `Create Desktop Shortcut.bat` inside the extracted folder to pin PureStem to your Windows Desktop with its app icon.
+Outputs `dist/PureStem-Setup-win64.exe` (and `dist/PureStem-Portable/PureStem.exe`; pass `--with-zip` to also generate `dist/PureStem-Portable-win64.zip`). Double-click `PureStem-Setup-win64.exe` to install PureStem with Desktop & Start Menu shortcuts and clean uninstaller.
 
 #### Automated GitHub Release Upload (No `gh` CLI Required)
 
@@ -149,8 +149,8 @@ Configure these ONLY in your hosting provider's **Secrets / Environment Variable
 ### Local Desktop YouTube Cookies
 
 When running locally via `start-local` or `PureStem.exe`, your home ISP IP usually works without cookies. If needed, either:
-- Place `www.youtube.com_cookies.txt` in the project root (or next to `PureStem.exe`), **OR**
-- Create `cookies_browser.txt` containing a single browser name (`edge`, `chrome`, `firefox`, or `brave`).
+- Place `www.youtube.com_cookies.txt` in `%LocalAppData%\PureStem\` (or next to `PureStem.exe`), **OR**
+- Create `cookies_browser.txt` in `%LocalAppData%\PureStem\` containing a single browser name (`edge`, `chrome`, `firefox`, or `brave`).
 
 ---
 
@@ -202,8 +202,8 @@ npm run build
 | `GET` | `/api/jobs/{id}/stream/{track}?format=wav` | Stream `vocals`, `vocals_trimmed`, `original`, or `zip` (`mp3` or `wav`). |
 | `POST` | `/api/jobs/{id}/cleanup` | Immediately purge temporary job files after download. |
 | `DELETE` | `/api/jobs/{id}` | Cancel an active job and delete all transient scratch files. |
-| `GET` | `/api/desktop/info` | Check if a local `PureStem-Portable-win64.zip` build is available to serve. |
-| `GET` | `/api/desktop/download` | Download the local Windows portable archive when hosted on the backend. |
+| `GET` | `/api/desktop/info` | Check if a local `PureStem-Setup-win64.exe` (or `.zip`) build is available to serve. |
+| `GET` | `/api/desktop/download` | Download the local Windows desktop installer when hosted on the backend. |
 
 ---
 

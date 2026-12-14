@@ -1,0 +1,24 @@
+# PureStem
+
+> **Love the Song. Silence Every Instrument.**  
+> Privacy-first AI vocal isolator and instrument-free voice player built for listeners who want to enjoy songs, nasheeds, poetry, and human singing with **zero background musical instruments**.
+
+- **Web App (PWA):** https://purestem.infivva.com/
+- **Windows Offline App (.EXE/.ZIP):** https://github.com/adhilansari/musicremover/releases/latest/download/PureStem-Portable-win64.zip
+- **Source Code:** https://github.com/adhilansari/musicremover
+- **Full Technical Context:** https://purestem.infivva.com/llms-full.txt
+
+## Who PureStem Is Built For
+- Listeners who want to hear songs completely **without musical instruments** (drums, guitars, synths, bass removed)
+- Mindful, spiritual, or halal-friendly listeners looking for **vocal-only / acapella versions** of any song or YouTube link
+- People studying lyrics, vocal harmonies, or spoken voice without distracting beats
+- Privacy-conscious users who want zero accounts, zero analytics, and an offline local device library
+
+## Key Features
+- **Meta HTDemucs AI Vocal Isolation:** Real Transformer source separation lifting out background instruments cleanly while preserving natural vocal warmth and clarity.
+- **Breath-Flow Vocal Mode (Smart Gap Trimming):** Automatically detects long silent instrumental gaps (>2.0s) and crossfades them into smooth 0.8s breath pauses so voice-only tracks play seamlessly without awkward silence. Also exports **Original Timing Vocals**.
+- **In-Browser DSP Mode:** Runs offline inside browser Web Workers without uploading files to any server.
+- **Offline Device Library:** Stores isolated vocal tracks locally in browser OPFS / IndexedDB with shuffle, repeat, persistent volume, and background playback.
+- **Direct Uploads & YouTube Links:** Accepts MP3, WAV, FLAC, M4A, AAC, OGG, and OPUS (up to 150 MB), or YouTube URLs; exports 16-bit lossless WAV, 320kbps MP3, or ZIP bundles.
+- **Zero Cloud Retention:** No accounts, no tracking cookies, automatic temporary file purge after download or session clear.
+- **Own It Locally (Windows 10/11 64-bit):** Free portable bundle (`PureStem.exe`) with bundled Python, PyTorch, pre-cached HTDemucs weights, FFmpeg, and Deno. macOS, Linux, iOS, and Android users can install PureStem directly as a Progressive Web App (PWA).

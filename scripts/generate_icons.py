@@ -1,6 +1,6 @@
 import os
 import math
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 def create_purestem_icon(size=512, is_maskable=False):
     # Render at 4x supersampling for high fidelity and smooth curves
@@ -92,6 +92,89 @@ def create_purestem_icon(size=512, is_maskable=False):
     final_img = img.resize((size, size), Image.Resampling.LANCZOS)
     return final_img
 
+def _load_font(size: int, bold: bool = False):
+    candidates = (
+        ["C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf", "DejaVuSans-Bold.ttf"]
+        if bold
+        else ["C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf", "DejaVuSans.ttf"]
+    )
+    for path in candidates:
+        try:
+            return ImageFont.truetype(path, size)
+        except OSError:
+            continue
+    return ImageFont.load_default()
+
+
+def create_og_cover(width: int = 1200, height: int = 630):
+    """Creates a clean light-studio 1200x630 Open Graph / Twitter preview card."""
+    img = Image.new("RGBA", (width, height), (248, 247, 252, 255))
+    draw = ImageDraw.Draw(img)
+
+    # Soft top/bottom gradient wash
+    for y in range(height):
+        t = y / max(height - 1, 1)
+        r = int(252 - 12 * t)
+        g = int(250 - 6 * t)
+        b = int(255 - 4 * t)
+        draw.line([(0, y), (width, y)], fill=(r, g, b, 255))
+
+    # Ambient soft glows
+    glow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    gdraw = ImageDraw.Draw(glow)
+    gdraw.ellipse([-120, -140, 480, 460], fill=(139, 92, 246, 36))
+    gdraw.ellipse([760, -80, 1340, 480], fill=(14, 165, 233, 30))
+    gdraw.ellipse([360, 320, 960, 760], fill=(236, 72, 153, 22))
+    img = Image.alpha_composite(img, glow)
+    draw = ImageDraw.Draw(img)
+
+    # Subtle dot grid
+    for gx in range(32, width, 34):
+        for gy in range(28, height, 34):
+            draw.ellipse([gx - 1, gy - 1, gx + 1, gy + 1], fill=(109, 40, 217, 28))
+
+    # Centered glassmorphic card
+    card_box = [70, 68, width - 70, height - 68]
+    draw.rounded_rectangle(card_box, radius=36, fill=(255, 255, 255, 235), outline=(221, 214, 254, 255), width=2)
+
+    # App icon
+    app_icon = create_purestem_icon(108, is_maskable=False)
+    img.alpha_composite(app_icon, (130, 128))
+
+    title_font = _load_font(56, bold=True)
+    brand_font = _load_font(34, bold=True)
+    sub_font = _load_font(25, bold=False)
+    pill_font = _load_font(20, bold=True)
+
+    # Brand text
+    draw.text((258, 154), "PureStem", font=brand_font, fill=(15, 23, 42, 255))
+    draw.text((258, 198), "purestem.infivva.com", font=pill_font, fill=(109, 40, 217, 255))
+
+    # Main headline
+    draw.text((130, 275), "Love the Song.", font=title_font, fill=(15, 23, 42, 255))
+    draw.text((130, 344), "Silence Every Instrument.", font=title_font, fill=(109, 40, 217, 255))
+
+    # Subtitle
+    draw.text(
+        (130, 424),
+        "AI vocal isolation with Breath-Flow pauses, zero cloud tracking, & offline Windows app.",
+        font=sub_font,
+        fill=(71, 85, 105, 255),
+    )
+
+    # Bottom feature pills
+    pills = ["Pure Voice Only", "Zero Instruments", "Breath-Flow 0.8s", "Free Web + Windows App"]
+    px = 130
+    py = 486
+    for label in pills:
+        tw = len(label) * 11 + 36
+        draw.rounded_rectangle([px, py, px + tw, py + 40], radius=20, fill=(245, 243, 255, 255), outline=(221, 214, 254, 255), width=1)
+        draw.text((px + 18, py + 9), label, font=pill_font, fill=(91, 33, 182, 255))
+        px += tw + 14
+
+    return img.convert("RGB")
+
+
 def main():
     icons_dir = "public/icons"
     os.makedirs(icons_dir, exist_ok=True)
@@ -122,6 +205,10 @@ def main():
         sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
     )
     print("Generated multi-res public/favicon.ico (16..256px)")
+
+    og_img = create_og_cover()
+    og_img.save("public/og-cover.png", "PNG", optimize=True)
+    print("Generated public/og-cover.png (1200x630)")
 
 if __name__ == "__main__":
     main()

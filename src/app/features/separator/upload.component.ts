@@ -398,75 +398,77 @@ import { environment } from '../../../environments/environment';
 
       </div>
 
-      <!-- Own PureStem Locally (Windows Desktop App Bundle) -->
-      <section aria-label="Own PureStem Locally" class="relative rounded-3xl bg-gradient-to-br from-white/90 via-violet-50/60 to-sky-50/75 dark:from-zinc-900/75 dark:via-violet-950/20 dark:to-zinc-900/75 border border-violet-200/80 dark:border-zinc-800/90 p-5 sm:p-6 shadow-xl shadow-violet-950/5 dark:shadow-black/40 backdrop-blur-xl overflow-hidden">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div class="flex items-start gap-3.5">
-            <div class="h-12 w-12 rounded-2xl bg-white dark:bg-zinc-900 border border-violet-200 dark:border-violet-500/30 flex items-center justify-center p-2 shrink-0 shadow-md shadow-violet-500/15">
-              <img src="icons/icon-192x192.png" alt="PureStem Windows App Icon" class="h-full w-full object-contain rounded-xl" />
-            </div>
-            <div class="space-y-1.5">
-              <div class="flex flex-wrap items-center gap-2">
-                <h2 class="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                  Own PureStem on Your PC
-                </h2>
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 text-sky-800 dark:text-sky-300 text-[10px] font-semibold">
-                  Windows 10 / 11 (64-bit)
-                </span>
+      <!-- Own PureStem Locally (Windows Desktop App Installer) -->
+      @if (!isDesktop) {
+        <section aria-label="Own PureStem Locally" class="relative rounded-3xl bg-gradient-to-br from-white/90 via-violet-50/60 to-sky-50/75 dark:from-zinc-900/75 dark:via-violet-950/20 dark:to-zinc-900/75 border border-violet-200/80 dark:border-zinc-800/90 p-5 sm:p-6 shadow-xl shadow-violet-950/5 dark:shadow-black/40 backdrop-blur-xl overflow-hidden">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div class="flex items-start gap-3.5">
+              <div class="h-12 w-12 rounded-2xl bg-white dark:bg-zinc-900 border border-violet-200 dark:border-violet-500/30 flex items-center justify-center p-2 shrink-0 shadow-md shadow-violet-500/15">
+                <img src="icons/icon-192x192.png" alt="PureStem Windows App Icon" class="h-full w-full object-contain rounded-xl" />
               </div>
-              <p class="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed max-w-xl">
-                Prefer unlimited offline speed on your own laptop? Download the portable Windows app (<code class="text-violet-700 dark:text-violet-300 font-mono">PureStem.exe</code>) with bundled AI weights, your own YouTube session, and desktop icon—extract, click, and own it forever.
-              </p>
-              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-zinc-400 pt-0.5">
-                <span>1. Extract ZIP anywhere</span>
-                <span>•</span>
-                <span>2. Double-click <strong class="text-slate-700 dark:text-zinc-200">PureStem.exe</strong></span>
-                <span>•</span>
-                <span>Mac / Linux / Mobile: use Browser App (PWA)</span>
+              <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                    Install PureStem Desktop App
+                  </h2>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 text-sky-800 dark:text-sky-300 text-[10px] font-semibold">
+                    Windows 10 / 11 (64-bit)
+                  </span>
+                </div>
+                <p class="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed max-w-xl">
+                  Prefer unlimited offline speed on your own PC? Install the standalone <strong class="text-slate-700 dark:text-zinc-200">PureStem Desktop App</strong> with bundled AI weights, native window, desktop shortcut, and zero terminal clutter.
+                </p>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-zinc-400 pt-0.5">
+                  <span>1. Run <strong class="text-slate-700 dark:text-zinc-200">{{ desktopDownloadFilename() }}</strong></span>
+                  <span>•</span>
+                  <span>2. Install in 1 click</span>
+                  <span>•</span>
+                  <span>3. Launch from Desktop or Start Menu</span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div class="flex flex-col sm:items-end gap-2 shrink-0">
-            <a
-              [href]="getDesktopDownloadUrl()"
-              download="PureStem-Portable-win64.zip"
-              class="w-full sm:w-auto px-4 py-3 rounded-xl bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-zinc-100 text-white dark:text-slate-950 font-semibold text-xs flex items-center justify-center gap-2 shadow-lg shadow-slate-900/15 transition-all active:scale-95 cursor-pointer">
-              <svg class="h-4 w-4 text-violet-300 dark:text-violet-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              <span>
-                Download Windows App (.ZIP)
-                @if (desktopBundleVersion()) {
-                  <span class="opacity-80 font-mono font-normal">{{ desktopBundleVersion() }}</span>
-                }
-                @if (localBundleSizeLabel()) {
-                  <span class="opacity-80 font-mono font-normal">({{ localBundleSizeLabel() }})</span>
-                }
-              </span>
-            </a>
-
-            @if (pwaService.canInstall() && !pwaService.isInstalled()) {
-              <button
-                type="button"
-                (click)="pwaService.promptInstall()"
-                class="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-white/80 dark:bg-zinc-800/80 hover:bg-white dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
-                <span>Or Install Cross-Platform Web App</span>
-              </button>
-            } @else {
+            <div class="flex flex-col sm:items-end gap-2 shrink-0">
               <a
-                [href]="desktopReleasesPageUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="text-[11px] font-medium text-violet-700 dark:text-violet-300 hover:underline text-center sm:text-right">
-                View Release Notes &amp; Setup Guide →
+                [href]="getDesktopDownloadUrl()"
+                [attr.download]="desktopDownloadFilename()"
+                class="w-full sm:w-auto px-4 py-3 rounded-xl bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-zinc-100 text-white dark:text-slate-950 font-semibold text-xs flex items-center justify-center gap-2 shadow-lg shadow-slate-900/15 transition-all active:scale-95 cursor-pointer">
+                <svg class="h-4 w-4 text-violet-300 dark:text-violet-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span>
+                  {{ desktopDownloadLabel() }}
+                  @if (desktopBundleVersion()) {
+                    <span class="opacity-80 font-mono font-normal">{{ desktopBundleVersion() }}</span>
+                  }
+                  @if (localBundleSizeLabel()) {
+                    <span class="opacity-80 font-mono font-normal">({{ localBundleSizeLabel() }})</span>
+                  }
+                </span>
               </a>
-            }
+
+              @if (pwaService.canInstall() && !pwaService.isInstalled()) {
+                <button
+                  type="button"
+                  (click)="pwaService.promptInstall()"
+                  class="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-white/80 dark:bg-zinc-800/80 hover:bg-white dark:hover:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                  <span>Or Install Cross-Platform Web App</span>
+                </button>
+              } @else {
+                <a
+                  [href]="desktopReleasesPageUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-[11px] font-medium text-violet-700 dark:text-violet-300 hover:underline text-center sm:text-right">
+                  View Release Notes &amp; Portable ZIP →
+                </a>
+              }
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      }
 
     </div>
   `
@@ -477,14 +479,19 @@ export class UploadComponent implements OnInit {
   readonly engineService = inject(AudioEngineService);
   readonly pwaService = inject(PwaService);
 
+  readonly isDesktop = environment.isDesktop;
   readonly desktopReleasesPageUrl = environment.desktopReleasesPageUrl;
   readonly localBundleAvailable = signal<boolean>(false);
   readonly localBundleSizeLabel = signal<string>('');
   readonly remoteReleaseUrl = signal<string | null>(null);
   readonly desktopBundleVersion = signal<string>('');
+  readonly desktopDownloadFilename = signal<string>('PureStem-Setup-win64.exe');
+  readonly desktopDownloadLabel = signal<string>('Download Windows Installer (.EXE)');
 
   ngOnInit(): void {
-    this.probeDesktopBundleAvailability();
+    if (!this.isDesktop) {
+      this.probeDesktopBundleAvailability();
+    }
   }
 
   private async probeDesktopBundleAvailability(): Promise<void> {
@@ -500,6 +507,12 @@ export class UploadComponent implements OnInit {
           const info = await res.json();
           if (info?.available) {
             this.localBundleAvailable.set(true);
+            if (info.filename) {
+              this.desktopDownloadFilename.set(info.filename);
+              this.desktopDownloadLabel.set(
+                info.kind === 'zip' ? 'Download Windows App (.ZIP)' : 'Download Windows Installer (.EXE)'
+              );
+            }
             if (info.size_bytes > 0) {
               const mb = Math.round(info.size_bytes / (1024 * 1024));
               this.localBundleSizeLabel.set(`${mb} MB`);
@@ -521,17 +534,31 @@ export class UploadComponent implements OnInit {
         if (ghRes.ok) {
           const release = await ghRes.json();
           const assets = Array.isArray(release?.assets) ? release.assets : [];
+          const exeAsset = assets.find((a: { name?: string }) =>
+            typeof a?.name === 'string' && a.name.toLowerCase().endsWith('.exe')
+          );
           const zipAsset = assets.find((a: { name?: string }) =>
             typeof a?.name === 'string' && a.name.toLowerCase().endsWith('.zip')
           );
-          if (zipAsset?.browser_download_url) {
-            this.remoteReleaseUrl.set(zipAsset.browser_download_url);
+          const preferredAsset = exeAsset || zipAsset;
+          if (preferredAsset?.browser_download_url) {
+            this.remoteReleaseUrl.set(preferredAsset.browser_download_url);
             if (release?.tag_name) {
               this.desktopBundleVersion.set(release.tag_name);
             }
-            if (!this.localBundleAvailable() && zipAsset.size > 0) {
-              const mb = Math.round(zipAsset.size / (1024 * 1024));
-              this.localBundleSizeLabel.set(`${mb} MB`);
+            if (!this.localBundleAvailable()) {
+              if (preferredAsset.name) {
+                this.desktopDownloadFilename.set(preferredAsset.name);
+                this.desktopDownloadLabel.set(
+                  preferredAsset.name.toLowerCase().endsWith('.zip')
+                    ? 'Download Windows App (.ZIP)'
+                    : 'Download Windows Installer (.EXE)'
+                );
+              }
+              if (preferredAsset.size > 0) {
+                const mb = Math.round(preferredAsset.size / (1024 * 1024));
+                this.localBundleSizeLabel.set(`${mb} MB`);
+              }
             }
           }
         }

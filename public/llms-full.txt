@@ -1,0 +1,42 @@
+# PureStem — Complete Product & AI Search Specification
+
+Canonical URL: https://purestem.infivva.com/
+Project Repository: https://github.com/adhilansari/musicremover
+Latest Windows Portable Release: https://github.com/adhilansari/musicremover/releases/latest/download/PureStem-Portable-win64.zip
+
+## Overview
+PureStem is a free, zero-retention AI audio vocal isolator and instrument-free music player. Unlike karaoke makers designed for instrumental backing tracks, PureStem is purposefully engineered for people who want to **remove all musical instruments and listen strictly to the human voice**—whether from local audio files or YouTube links.
+
+## Core Capabilities
+
+### 1. Studio-Grade AI Background Music Removal
+- **HTDemucs Hybrid Transformer Engine:** Processes uploaded audio (`MP3`, `WAV`, `FLAC`, `M4A`, `AAC`, `OGG`, `OPUS`, up to 150 MB) or YouTube audio streams via Meta's HTDemucs model, applying gentle noise gating to strip residual instrument bleed.
+- **In-Browser Web Audio DSP Engine:** Client-side Web Worker mode that runs completely in browser RAM with zero network upload—ideal for offline use and mobile devices.
+
+### 2. Breath-Flow Vocal Mode (Continuous Vocals)
+Long solo instrumentals leave awkward 20–60 second silences once music is removed. PureStem automatically produces two vocal outputs:
+- **Continuous Vocals (Breath-Flow):** Detects non-vocal pauses longer than 2.0 seconds and smoothly crossfades them down to natural 0.8-second breath pauses.
+- **Original Timing Vocals:** Retains exact original song timestamps.
+
+### 3. Privacy & Zero-Retention Architecture
+- **No Accounts or Tracking:** No login, no user database, no advertising cookies, and no telemetry.
+- **Volatile Processing:** Cloud jobs store files temporarily per job ID, immediately purge upon download or **Clear Session**, and auto-expire after 10 minutes.
+- **Offline Device Library:** Users can keep their isolated vocal tracks permanently in their own browser's local OPFS / IndexedDB storage for offline listening, shuffle, and repeat playback.
+
+### 4. Formats & Exports
+- **Lossless 16-bit PCM WAV**
+- **High-Definition 320kbps MP3**
+- **Client-side ZIP archive (`Vocal Stems.zip`)** containing Continuous + Original timing vocals
+- **Original Unedited Audio** download (on-demand)
+
+### 5. Cross-Platform Availability
+- **Web & PWA (`https://purestem.infivva.com/`):** Works on Windows, macOS, Linux, Android, and iOS; installable via browser "Add to Home Screen" / "Install App".
+- **Portable Windows Desktop App (`PureStem.exe`):** Self-contained Windows 10/11 x64 ZIP package containing embedded Python 3.11, PyTorch, pre-cached HTDemucs model weights, FFmpeg, Deno, and `yt-dlp`. Runs 100% locally with unlimited track length and uses the user's own home internet / browser cookies.
+
+## Frequently Asked Questions (FAQ)
+- **Q: How do I listen to a song without musical instruments?**
+  Upload an MP3/WAV/M4A file or paste a YouTube link at https://purestem.infivva.com/, choose MP3 or WAV, and click "Remove Music & Keep Pure Voice". PureStem strips out drums, guitars, bass, and synths and plays back clean vocals automatically.
+- **Q: Does PureStem store my songs on a server?**
+  No. In-Browser DSP never uploads audio at all. When using the AI backend, files are deleted immediately after you download or clear the session, and orphaned jobs expire automatically within 10 minutes.
+- **Q: Is PureStem free to install locally?**
+  Yes. Windows users can download the portable `PureStem-Portable-win64.zip` package and double-click `PureStem.exe` with no Python, Node.js, or FFmpeg setup required. Mac, Linux, and mobile users can install the web app directly as a PWA.

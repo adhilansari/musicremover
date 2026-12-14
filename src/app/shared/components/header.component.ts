@@ -4,6 +4,7 @@ import { AudioEngineService } from '../../services/audio-engine.service';
 import { LibraryService } from '../../services/library.service';
 import { SessionService } from '../../services/session.service';
 import { ThemeService } from '../../services/theme.service';
+import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-header',
@@ -24,7 +25,7 @@ import { ThemeService } from '../../services/theme.service';
                   Pure<span class="text-violet-600 dark:text-violet-400">Stem</span>
                 </span>
                 <span class="hidden sm:inline-flex items-center rounded-full bg-violet-100 dark:bg-violet-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/20">
-                  PWA
+                  {{ isDesktop ? 'DESKTOP' : 'PWA' }}
                 </span>
               </div>
             </div>
@@ -146,28 +147,30 @@ import { ThemeService } from '../../services/theme.service';
             <span class="hidden md:inline">Privacy</span>
           </button>
 
-          <!-- Install App Button -->
-          @if (pwaService.isInstalled()) {
-            <span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 rounded-lg">
-              <svg class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                <polyline points="20 6 9 17 4 12"/>
-              </svg>
-              <span class="hidden sm:inline">Installed</span>
-            </span>
-          } @else if (pwaService.canInstall()) {
-            <button
-              type="button"
-              (click)="installPwa()"
-              class="flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 text-xs font-semibold text-white bg-violet-600 hover:bg-violet-500 active:scale-95 rounded-lg shadow-sm shadow-violet-600/30 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 whitespace-nowrap cursor-pointer"
-              title="Install PureStem PWA"
-              aria-label="Install PureStem App">
-              <svg class="h-4 w-4 sm:h-3.5 sm:w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              <span class="hidden sm:inline">Install</span>
-            </button>
+          <!-- Install App Button (Web/PWA only) -->
+          @if (!isDesktop) {
+            @if (pwaService.isInstalled()) {
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 rounded-lg">
+                <svg class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                <span class="hidden sm:inline">Installed</span>
+              </span>
+            } @else if (pwaService.canInstall()) {
+              <button
+                type="button"
+                (click)="installPwa()"
+                class="flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 text-xs font-semibold text-white bg-violet-600 hover:bg-violet-500 active:scale-95 rounded-lg shadow-sm shadow-violet-600/30 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 whitespace-nowrap cursor-pointer"
+                title="Install PureStem PWA"
+                aria-label="Install PureStem App">
+                <svg class="h-4 w-4 sm:h-3.5 sm:w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span class="hidden sm:inline">Install</span>
+              </button>
+            }
           }
         </div>
 
@@ -218,6 +221,7 @@ export class HeaderComponent {
   readonly libraryService = inject(LibraryService);
   readonly sessionService = inject(SessionService);
   readonly themeService = inject(ThemeService);
+  readonly isDesktop = environment.isDesktop;
 
   readonly currentTab = input<'separator' | 'library'>('separator');
   readonly tabChange = output<'separator' | 'library'>();

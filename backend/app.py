@@ -859,30 +859,51 @@ def cancel_and_cleanup_job(job_id: str):
     return {"message": "Job cancelled and temporary files purged.", "job_id": job_id}
 
 
+def _find_desktop_installer_artifact() -> Optional[Path]:
+    dist_dir = Path(__file__).resolve().parent.parent / "dist"
+    for name in ("PureStem-Setup-win64.exe", "PureStem-Portable-win64.zip"):
+        candidate = dist_dir / name
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 @app.get("/api/desktop/info")
 def get_desktop_bundle_info():
-    """Reports whether a local Windows x64 portable bundle ZIP is available on this host."""
-    bundle_zip = Path(__file__).resolve().parent.parent / "dist" / "PureStem-Portable-win64.zip"
-    if bundle_zip.is_file():
+    """Reports whether a local Windows x64 installer or portable archive is available on this host."""
+    artifact = _find_desktop_installer_artifact()
+    if artifact is not None:
         return {
             "available": True,
             "platform": "windows-x64",
-            "filename": bundle_zip.name,
-            "size_bytes": bundle_zip.stat().st_size,
+            "filename": artifact.name,
+            "kind": "installer" if artifact.suffix.lower() == ".exe" else "zip",
+            "size_bytes": artifact.stat().st_size,
         }
-    return {"available": False, "platform": "windows-x64", "filename": "PureStem-Portable-win64.zip", "size_bytes": 0}
+    return {
+        "available": False,
+        "platform": "windows-x64",
+        "filename": "PureStem-Setup-win64.exe",
+        "kind": "installer",
+        "size_bytes": 0,
+    }
 
 
 @app.get("/api/desktop/download")
 def download_desktop_bundle():
-    """Streams the Windows portable ZIP archive when hosted locally."""
-    bundle_zip = Path(__file__).resolve().parent.parent / "dist" / "PureStem-Portable-win64.zip"
-    if not bundle_zip.is_file():
-        raise HTTPException(status_code=404, detail="Local Windows desktop bundle not built on this server.")
+    """Streams the Windows installer (.exe) or portable archive when hosted locally."""
+    artifact = _find_desktop_installer_artifact()
+    if artifact is None:
+        raise HTTPException(status_code=404, detail="Local Windows desktop installer not built on this server.")
+    media_type = (
+        "application/vnd.microsoft.portable-executable"
+        if artifact.suffix.lower() == ".exe"
+        else "application/zip"
+    )
     return FileResponse(
-        path=bundle_zip,
-        media_type="application/zip",
-        filename=bundle_zip.name,
+        path=artifact,
+        media_type=media_type,
+        filename=artifact.name,
     )
 
 
